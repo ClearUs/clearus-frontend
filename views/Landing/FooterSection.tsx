@@ -153,7 +153,7 @@ export default function FooterSection() {
               </li>
               <li>
                 <a
-                  href="mailto:contact@clearus.tech"
+                  href="mailto:support@clearus.tech"
                   className="text-[#5E7165] hover:text-[#15803D] transition-colors"
                 >
                   Contact us
@@ -180,6 +180,10 @@ export default function FooterSection() {
             <Link href="/terms" className="hover:text-[#13241A] transition-colors">
               Terms
             </Link>
+            <span>·</span>
+            <a href="mailto:support@clearus.tech" className="hover:text-[#13241A] transition-colors">
+              Contact
+            </a>
           </div>
         </div>
       </div>

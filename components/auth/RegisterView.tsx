@@ -645,9 +645,12 @@ export default function RegisterView({
           >
             {errScreen.action}
           </button>
-          <button type="button" onClick={onBack} className="mt-4 text-sm text-gray-500 hover:text-gray-700 cursor-pointer">
+          <a
+            href="mailto:support@clearus.tech?subject=Registration%20Assistance"
+            className="mt-4 text-sm text-gray-500 hover:text-gray-700 cursor-pointer block text-center"
+          >
             Contact support
-          </button>
+          </a>
         </div>
       </div>
     );
@@ -1024,9 +1027,9 @@ export default function RegisterView({
                 />
                 <span className="text-xs text-gray-500">
                   I agree to ClearUs{' '}
-                  <a href="/terms" className="text-green-700 hover:underline">Terms of Use</a>
+                  <a href="/terms" target="_blank" rel="noopener noreferrer" className="text-green-700 hover:underline">Terms of Use</a>
                   {' '}and{' '}
-                  <a href="/privacy" className="text-green-700 hover:underline">Privacy Policy</a>
+                  <a href="/privacy" target="_blank" rel="noopener noreferrer" className="text-green-700 hover:underline">Privacy Policy</a>
                 </span>
               </label>
 

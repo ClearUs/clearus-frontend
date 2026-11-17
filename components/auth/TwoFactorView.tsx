@@ -84,13 +84,12 @@ export default function TwoFactorView({
           >
             {resending ? 'Sending...' : 'Send a new code'}
           </button>
-          <button
-            type="button"
-            onClick={onBack}
-            className="mt-4 text-sm text-gray-500 hover:text-gray-700 cursor-pointer"
+          <a
+            href="mailto:support@clearus.tech?subject=Two-Factor%20Authentication%20Help"
+            className="mt-4 text-sm text-gray-500 hover:text-gray-700 cursor-pointer block"
           >
             Contact support
-          </button>
+          </a>
         </div>
       </div>
     );
@@ -144,9 +143,12 @@ export default function TwoFactorView({
             </span>
           </p>
           <p>
-            <button type="button" className="text-gray-500 hover:text-gray-700 cursor-pointer">
+            <a
+              href="mailto:support@clearus.tech?subject=Two-Factor%20Authentication%20Help"
+              className="text-gray-500 hover:text-gray-700 cursor-pointer"
+            >
               Contact Support
-            </button>
+            </a>
           </p>
         </div>
       </div>

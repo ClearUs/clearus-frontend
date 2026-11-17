@@ -51,12 +51,12 @@ export default function AccountLockedView({
           Reset my password
         </button>
 
-        <button
-          type="button"
-          className="mt-4 text-sm text-gray-500 hover:text-gray-700 cursor-pointer"
+        <a
+          href="mailto:support@clearus.tech?subject=Account%20Locked%20Support"
+          className="mt-4 text-sm text-gray-500 hover:text-gray-700 cursor-pointer block"
         >
           Contact support
-        </button>
+        </a>
       </div>
     </div>
   );

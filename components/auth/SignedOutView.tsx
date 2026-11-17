@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import { CheckCircle2, ArrowRight } from 'lucide-react';
 
 interface SignedOutViewProps {
@@ -44,8 +45,14 @@ export default function SignedOutView({ onSignIn, onBackToUniversity }: SignedOu
         </div>
       </div>
 
-      <footer className="mt-8 text-center text-xs text-gray-400">
-        Privacy · Terms · © {new Date().getFullYear()} ClearUs Digital Infrastructure Limited
+      <footer className="mt-8 text-center text-xs text-gray-400 flex items-center justify-center gap-3">
+        <Link href="/privacy" className="hover:underline hover:text-gray-600 transition-colors">Privacy</Link>
+        <span>·</span>
+        <Link href="/terms" className="hover:underline hover:text-gray-600 transition-colors">Terms</Link>
+        <span>·</span>
+        <a href="mailto:support@clearus.tech" className="hover:underline hover:text-gray-600 transition-colors">Contact</a>
+        <span>·</span>
+        <span>© {new Date().getFullYear()} ClearUs Digital Infrastructure Limited</span>
       </footer>
     </div>
   );

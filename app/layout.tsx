@@ -9,30 +9,24 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_APP_DOMAIN
-      ? `https://${process.env.NEXT_PUBLIC_APP_DOMAIN}`
-      : "https://clearus.tech"
-  ),
+  metadataBase: new URL("https://clearus.tech"),
+  alternates: {
+    canonical: "./",
+  },
   title: {
-    default: "ClearUs — Complete your clearance, without the queues",
+    default: "ClearUs — Fast-Track University Clearance Processes",
     template: "%s | ClearUs",
   },
   description:
-    "Graduation clearance for Nigerian universities, fully online. Upload your documents once, follow every step, and collect your certificate without running from office to office.",
+    "Unified institutional gateway to complete departmental, library, and bursary university clearances online with instant digital verification.",
   applicationName: "ClearUs",
   keywords: [
     "ClearUs",
-    "academic clearance",
-    "graduation clearance",
-    "Nigerian universities",
-    "student portal",
-    "document vault",
-    "FUTO",
-    "UNILAG",
-    "UNN",
-    "OAU",
-    "clearance certificate",
+    "university clearance",
+    "student clearance portal",
+    "digital academic clearance",
+    "Nigeria university clearance",
+    "ClearUs Digital Infrastructure Limited",
   ],
   authors: [{ name: "ClearUs Digital Infrastructure Limited" }],
   creator: "ClearUs Digital Infrastructure Limited",
@@ -47,23 +41,23 @@ export const metadata: Metadata = {
     locale: "en_NG",
     url: "https://clearus.tech",
     siteName: "ClearUs",
-    title: "ClearUs — Complete your clearance, without the queues",
+    title: "ClearUs — Fast-Track University Clearance Processes",
     description:
-      "Graduation clearance for Nigerian universities, fully online. Upload your documents once, follow every step, and collect your certificate without running from office to office.",
+      "Unified institutional gateway to complete departmental, library, and bursary university clearances online with instant digital verification.",
     images: [
       {
         url: "/og-image.png",
         width: 1200,
         height: 690,
-        alt: "ClearUs — Complete your clearance, without the queues",
+        alt: "ClearUs — Fast-Track University Clearance Processes",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "ClearUs — Complete your clearance, without the queues",
+    title: "ClearUs — Fast-Track University Clearance Processes",
     description:
-      "Graduation clearance for Nigerian universities, fully online. Upload your documents once, follow every step, and collect your certificate without running from office to office.",
+      "Unified institutional gateway to complete departmental, library, and bursary university clearances online with instant digital verification.",
     images: ["/og-image.png"],
     creator: "@clearustech",
   },

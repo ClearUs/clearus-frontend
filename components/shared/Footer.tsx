@@ -1,4 +1,5 @@
 import React from 'react';
+import Link from 'next/link';
 import { GraduationCap } from 'lucide-react';
 
 export default function Footer() {
@@ -33,9 +34,9 @@ export default function Footer() {
                     &copy; {new Date().getFullYear()} ClearUs Academic Systems. All Rights Reserved.
                 </p>
                 <div className="flex items-center gap-6 text-[11px]">
-                    <span className="hover:text-heading transition-colors cursor-pointer">PRIVACY POLICY</span>
-                    <span className="hover:text-heading transition-colors cursor-pointer">TERMS OF SERVICE</span>
-                    <span className="hover:text-heading transition-colors cursor-pointer">SUPPORT</span>
+                    <Link href="/privacy" className="hover:text-heading transition-colors cursor-pointer">PRIVACY POLICY</Link>
+                    <Link href="/terms" className="hover:text-heading transition-colors cursor-pointer">TERMS OF SERVICE</Link>
+                    <a href="mailto:support@clearus.tech" className="hover:text-heading transition-colors cursor-pointer">SUPPORT</a>
                 </div>
             </div>
         </footer>

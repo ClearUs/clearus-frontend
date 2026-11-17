@@ -1,4 +1,5 @@
 import React from 'react';
+import Link from 'next/link';
 
 interface AuthShellProps {
   brandContent: React.ReactNode;
@@ -20,8 +21,9 @@ export default function AuthShell({ brandContent, header, children }: AuthShellP
         </div>
         <div className="px-11.25 pb-7.5">
           <p className="text-xs text-gray-400 flex items-center gap-5">
-            <span className="hover:underline cursor-pointer">Privacy</span>
-            <span className="hover:underline cursor-pointer">Terms</span>
+            <Link href="/privacy" className="hover:underline hover:text-gray-600 transition-colors">Privacy</Link>
+            <Link href="/terms" className="hover:underline hover:text-gray-600 transition-colors">Terms</Link>
+            <a href="mailto:support@clearus.tech" className="hover:underline hover:text-gray-600 transition-colors">Contact</a>
             <span>&copy; {new Date().getFullYear()} ClearUs Digital Infrastructure Limited</span>
           </p>
         </div>

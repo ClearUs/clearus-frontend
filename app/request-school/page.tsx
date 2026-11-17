@@ -805,11 +805,11 @@ export default function RequestSchoolPage() {
             © 2026 ClearUs Digital Infrastructure Limited
           </span>
           <div className="flex items-center gap-6" style={{ fontFamily: 'Inter, sans-serif' }}>
-            <Link href="/" className="hover:text-[#13241A] transition-colors">
+            <Link href="/privacy" className="hover:text-[#13241A] transition-colors">
               Privacy
             </Link>
             <span>·</span>
-            <Link href="/" className="hover:text-[#13241A] transition-colors">
+            <Link href="/terms" className="hover:text-[#13241A] transition-colors">
               Terms
             </Link>
             <span>·</span>
