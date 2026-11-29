@@ -11,6 +11,7 @@ import FeaturesSection from '@/views/Landing/FeaturesSection';
 import StudentsSection from '@/views/Landing/StudentsSection';
 import FindYourSchoolSection from '@/views/Landing/FindYourSchoolSection';
 import ForSchoolsSection from '@/views/Landing/ForSchoolsSection';
+import RegistryHowItWorksSection from '@/views/Landing/RegistryHowItWorksSection';
 import FaqSection from '@/views/Landing/FaqSection';
 import FinalCtaSection from '@/views/Landing/FinalCtaSection';
 import FooterSection from '@/views/Landing/FooterSection';
@@ -107,7 +108,10 @@ export default function LandingPage() {
                             {/* Section 6: For Schools [385:2168] */}
                             <ForSchoolsSection />
 
-                            {/* Section 7: FAQ [385:2201] */}
+                            {/* Section 7: Registry How It Works [626:2 / 630:160] */}
+                            <RegistryHowItWorksSection />
+
+                            {/* Section 8: FAQ [385:2201] */}
                             <FaqSection />
 
                             {/* Section 8: Final CTA [385:2233] */}
