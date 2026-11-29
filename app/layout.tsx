@@ -9,7 +9,11 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://clearus.tech"),
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_APP_DOMAIN
+      ? `https://${process.env.NEXT_PUBLIC_APP_DOMAIN}`
+      : "https://clearus.tech"
+  ),
   alternates: {
     canonical: "./",
   },
