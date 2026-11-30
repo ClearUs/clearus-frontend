@@ -1,7 +1,7 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { getInstitutionByCode } from '@/data/institution';
-import { isDevMode } from '@/lib/mode';
+import { isDevMode, TEMPORARY_PRESENTATION_DEMO_MODE } from '@/lib/mode';
 import type { User } from '@/types';
 
 export type AppRole = User['role'];
@@ -12,6 +12,8 @@ export async function getSessionRole(): Promise<AppRole | null> {
   const store = await cookies();
   const value = store.get(ROLE_COOKIE)?.value;
   if (value === 'student' || value === 'staff') return value;
+  // If temporary demo mode is enabled, supply student role for unauthenticated presentation
+  if (TEMPORARY_PRESENTATION_DEMO_MODE) return 'student';
   return null;
 }
 
@@ -31,9 +33,24 @@ export async function getCurrentUser(schoolCode: string): Promise<User | null> {
   const code = schoolCode.toUpperCase();
   const institution = getInstitutionByCode(schoolCode);
   const fallbackDomain = institution?.allowedDomains[0] ?? 'university.edu.ng';
-  const fallbackDept = institution?.departments[0] ?? 'General Studies';
+  const fallbackDept = institution?.departments[0] ?? 'Computer Science';
 
   const displayName = email ? email.split('@')[0] : undefined;
+
+  // If presentation demo mode is active and user is unauthenticated, supply presentation demo user
+  if (TEMPORARY_PRESENTATION_DEMO_MODE && !email && !userId) {
+    if (role === 'student') {
+      return {
+        id: `DEMO/${code}/2020/0042`,
+        name: 'Chinedu Okafor Johnpaul',
+        email: `chinedu.okafor@${fallbackDomain}`,
+        role: 'student',
+        schoolCode: code,
+        matricNo: `${code}/2020/123456`,
+        department: fallbackDept,
+      };
+    }
+  }
 
   if (role === 'student') {
     return {
@@ -61,23 +78,27 @@ export async function getCurrentUser(schoolCode: string): Promise<User | null> {
 export async function requireRole(schoolCode: string, role: AppRole): Promise<User> {
   const user = await getCurrentUser(schoolCode);
   if (!user) {
-    if (isDevMode()) {
+    if (TEMPORARY_PRESENTATION_DEMO_MODE || isDevMode()) {
       const code = schoolCode.toUpperCase();
       const institution = getInstitutionByCode(schoolCode);
-      const fallbackDept = institution?.departments[0] ?? 'General Studies';
+      const fallbackDept = institution?.departments[0] ?? 'Computer Science';
       return {
-        id: `DEV/${code}/0001`,
+        id: `DEMO/${code}/2020/0042`,
         name: 'Chinedu Okafor Johnpaul',
-        email: 'chinedu@futo.edu.ng',
+        email: `chinedu.okafor@${institution?.allowedDomains[0] ?? 'futo.edu.ng'}`,
         role,
         schoolCode: code,
         ...(role === 'student'
-          ? { matricNo: `${code}/CS/20/0000`, department: fallbackDept }
+          ? { matricNo: `${code}/2020/123456`, department: fallbackDept }
           : { staffId: `STAFF/${code}/0001`, department: fallbackDept }),
       };
     }
     redirect(`/auth/${schoolCode}`);
   }
-  if (user.role !== role) redirect(`/${user.role}/${schoolCode}`);
+  if (user.role !== role) {
+    if (!TEMPORARY_PRESENTATION_DEMO_MODE) {
+      redirect(`/${user.role}/${schoolCode}`);
+    }
+  }
   return user;
 }

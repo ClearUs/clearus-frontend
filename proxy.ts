@@ -27,6 +27,8 @@ export function proxy(request: NextRequest) {
     pathname.startsWith('/api/') ||
     pathname.startsWith('/_next/') ||
     pathname.startsWith('/favicon') ||
+    pathname.startsWith('/staff-dashboard') ||
+    pathname.startsWith('/student-dashboard') ||
     pathname.includes('.')
   ) {
     return NextResponse.next();

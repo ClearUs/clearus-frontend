@@ -1,8 +1,23 @@
 /**
+ * TEMPORARY PRESENTATION DEMO MODE
+ * ================================
+ * For tomorrow's live presentation and Jonathan's video recordings:
+ * When set to `true`:
+ *  - Unauthenticated access to the student dashboard is temporarily permitted.
+ *  - Falls back to presentation demo student profile (Chinedu Okafor Johnpaul, FUTO).
+ *  - API calls gracefully fall back to mock/simulated states if DB or endpoints are unseeded/offline.
+ * 
+ * TO RESTORE STRICT AUTHENTICATION AFTER THE PRESENTATION:
+ *  - Simply set `TEMPORARY_PRESENTATION_DEMO_MODE` to `false` below.
+ */
+export const TEMPORARY_PRESENTATION_DEMO_MODE = true;
+
+/**
  * ClearUs Environment & Simulation Mode Configuration
  *
  * - In Production (pushed to prod / NODE_ENV === 'production'):
- *   Returns false unless NEXT_PUBLIC_DEV_MODE is explicitly 'true'.
+ *   Returns false unless NEXT_PUBLIC_DEV_MODE is explicitly 'true'
+ *   or TEMPORARY_PRESENTATION_DEMO_MODE is active.
  *   Ensures real live API calls are enforced, dev simulation fallbacks are disabled,
  *   and unauthenticated sessions are strictly redirected to login.
  *
@@ -11,6 +26,7 @@
  *   enabling graceful padded simulations when backend is unseeded/offline.
  */
 export function isDevMode(): boolean {
+  if (TEMPORARY_PRESENTATION_DEMO_MODE) return true;
   if (process.env.NEXT_PUBLIC_DEV_MODE === 'false') return false;
   if (process.env.NEXT_PUBLIC_DEV_MODE === 'true') return true;
   return process.env.NODE_ENV === 'development';
