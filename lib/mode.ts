@@ -4,13 +4,17 @@
  * For tomorrow's live presentation and Jonathan's video recordings:
  * When set to `true`:
  *  - Unauthenticated access to the student dashboard is temporarily permitted.
- *  - Falls back to presentation demo student profile (Chinedu Okafor Johnpaul, FUTO).
+ *  - Shows generic Demo University branding ("Demo University", "youruniversity.clearus.tech", ClearUs demo logo).
+ *  - Falls back to presentation demo student profile (Chinedu Okafor Johnpaul, DEMO).
  *  - API calls gracefully fall back to mock/simulated states if DB or endpoints are unseeded/offline.
  * 
- * TO RESTORE STRICT AUTHENTICATION AFTER THE PRESENTATION:
+ * TO RESTORE STRICT PRODUCTION & AUTHENTICATION AFTER THE PRESENTATION:
  *  - Simply set `TEMPORARY_PRESENTATION_DEMO_MODE` to `false` below.
  */
 export const TEMPORARY_PRESENTATION_DEMO_MODE = true;
+
+export const DEMO_UNIVERSITY_NAME = 'Demo University';
+export const DEMO_UNIVERSITY_DOMAIN = 'youruniversity.clearus.tech';
 
 /**
  * ClearUs Environment & Simulation Mode Configuration

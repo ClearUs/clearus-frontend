@@ -85,7 +85,7 @@ export async function requireRole(schoolCode: string, role: AppRole): Promise<Us
       return {
         id: `DEMO/${code}/2020/0042`,
         name: 'Chinedu Okafor Johnpaul',
-        email: `chinedu.okafor@${institution?.allowedDomains[0] ?? 'futo.edu.ng'}`,
+        email: `chinedu.okafor@${institution?.allowedDomains[0] ?? 'youruniversity.edu.ng'}`,
         role,
         schoolCode: code,
         ...(role === 'student'

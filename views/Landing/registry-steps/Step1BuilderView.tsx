@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 
 interface Step1BuilderViewProps {
   onShowToast: (msg: string) => void;
+  isFullPage?: boolean;
 }
 
 interface StepItem {
@@ -17,7 +18,7 @@ interface StepItem {
   allowVault: boolean;
 }
 
-export default function Step1BuilderView({ onShowToast }: Step1BuilderViewProps) {
+export default function Step1BuilderView({ onShowToast, isFullPage = false }: Step1BuilderViewProps) {
   const [steps, setSteps] = useState<StepItem[]>([
     {
       id: 1,
@@ -106,11 +107,21 @@ export default function Step1BuilderView({ onShowToast }: Step1BuilderViewProps)
   };
 
   return (
-    <div className="flex-1 flex flex-col bg-[#F7FAF8] overflow-y-auto text-[#13241A] select-none p-4 gap-3.5 min-w-[830px]">
+    <div
+      className={`flex-1 flex flex-col bg-[#F7FAF8] overflow-y-auto text-[#13241A] select-none ${
+        isFullPage
+          ? 'px-6 xl:px-8 py-6 gap-6 w-full max-w-7xl mx-auto'
+          : 'p-4 gap-3.5 min-w-[830px]'
+      }`}
+    >
       {/* 1. Page Header matching Figma [630:269] */}
-      <div className="flex items-center justify-between gap-3 pb-2.5 border-b border-[#E2EBE5]">
+      <div
+        className={`flex items-center justify-between gap-3 border-b border-[#E2EBE5] ${
+          isFullPage ? 'pb-4' : 'pb-2.5'
+        }`}
+      >
         <div className="flex flex-col min-w-0">
-          <div className="flex items-center gap-1.5 text-[10px] text-[#5E7165]">
+          <div className={`flex items-center gap-1.5 text-[#5E7165] ${isFullPage ? 'text-[12px]' : 'text-[10px]'}`}>
             <button
               type="button"
               onClick={() => onShowToast('Showing all school clearances')}
@@ -122,14 +133,22 @@ export default function Step1BuilderView({ onShowToast }: Step1BuilderViewProps)
             <span className="truncate">Graduation clearance 2025/2026</span>
           </div>
           <div className="flex items-center gap-2 mt-1">
-            <h2 className="text-[16px] font-bold text-[#13241A] font-jakarta leading-none">
+            <h2
+              className={`font-bold text-[#13241A] font-jakarta leading-none ${
+                isFullPage ? 'text-[26px] sm:text-[28px]' : 'text-[16px]'
+              }`}
+            >
               Bursary Clearance
             </h2>
-            <span className="px-2 py-0.5 rounded-full bg-[#EAF7EE] text-[#15803D] text-[9.5px] font-bold">
+            <span
+              className={`rounded-full bg-[#EAF7EE] text-[#15803D] font-bold ${
+                isFullPage ? 'px-2.5 py-0.5 text-[11px]' : 'px-2 py-0.5 text-[9.5px]'
+              }`}
+            >
               Draft changes
             </span>
           </div>
-          <span className="text-[10px] text-[#5E7165] mt-0.5">
+          <span className={`text-[#5E7165] ${isFullPage ? 'text-[13px] mt-1' : 'text-[10px] mt-0.5'}`}>
             Bursary & Student Accounts · Senior Bursar
           </span>
         </div>
@@ -139,21 +158,27 @@ export default function Step1BuilderView({ onShowToast }: Step1BuilderViewProps)
           <button
             type="button"
             onClick={() => onShowToast('Changes discarded')}
-            className="px-3 py-1.5 rounded-lg bg-white border border-[#E2EBE5] text-[10.5px] font-bold text-[#5E7165] hover:text-[#13241A] hover:bg-[#F0FDF4] transition-colors cursor-pointer shadow-2xs"
+            className={`bg-white border border-[#E2EBE5] font-bold text-[#5E7165] hover:text-[#13241A] hover:bg-[#F0FDF4] transition-colors cursor-pointer shadow-2xs ${
+              isFullPage ? 'px-4 py-2.5 rounded-xl text-[13px]' : 'px-3 py-1.5 rounded-lg text-[10.5px]'
+            }`}
           >
             Discard changes
           </button>
           <button
             type="button"
             onClick={() => onShowToast('Draft saved successfully')}
-            className="px-3 py-1.5 rounded-lg bg-white border border-[#E2EBE5] text-[10.5px] font-bold text-[#13241A] hover:bg-[#F0FDF4] transition-colors cursor-pointer shadow-2xs"
+            className={`bg-white border border-[#E2EBE5] font-bold text-[#13241A] hover:bg-[#F0FDF4] transition-colors cursor-pointer shadow-2xs ${
+              isFullPage ? 'px-4 py-2.5 rounded-xl text-[13px]' : 'px-3 py-1.5 rounded-lg text-[10.5px]'
+            }`}
           >
             Save draft
           </button>
           <button
             type="button"
             onClick={() => onShowToast('✓ Bursary Clearance published live to students!')}
-            className="px-3 py-1.5 rounded-lg bg-[#16A34A] text-white text-[10.5px] font-bold hover:bg-[#15803D] transition-colors cursor-pointer shadow-2xs"
+            className={`bg-[#16A34A] text-white font-bold hover:bg-[#15803D] transition-colors cursor-pointer shadow-2xs ${
+              isFullPage ? 'px-4 py-2.5 rounded-xl text-[13px]' : 'px-3 py-1.5 rounded-lg text-[10.5px]'
+            }`}
           >
             Review & publish
           </button>
@@ -161,7 +186,11 @@ export default function Step1BuilderView({ onShowToast }: Step1BuilderViewProps)
       </div>
 
       {/* 2. Clearance Settings Bar matching Figma [630:46] */}
-      <div className="grid grid-cols-4 gap-3 p-3 rounded-xl bg-white border border-[#E2EBE5] shadow-2xs">
+      <div
+        className={`grid grid-cols-4 gap-3 bg-white border border-[#E2EBE5] shadow-2xs ${
+          isFullPage ? 'p-4 rounded-2xl text-[13px]' : 'p-3 rounded-xl'
+        }`}
+      >
         <div className="flex flex-col">
           <span className="text-[8.5px] font-bold text-[#8A9A90] uppercase tracking-wider font-inter">
             Clearance name
@@ -196,10 +225,22 @@ export default function Step1BuilderView({ onShowToast }: Step1BuilderViewProps)
         </div>
       </div>
 
-      {/* 3. Main Two-Column Horizontal Layout (Generous Width, No Squashing) */}
-      <div className="flex flex-row gap-4 items-start flex-1 min-h-0">
-        {/* Left Column: Step Cards List (Width: 320px) matching Figma [630:328] */}
-        <div className="w-[320px] shrink-0 flex flex-col gap-2.5">
+      {/* 3. Main Two-Column Horizontal Layout */}
+      <div
+        className={`${
+          isFullPage
+            ? 'grid grid-cols-1 xl:grid-cols-12 gap-6 items-start flex-1 min-h-0'
+            : 'flex flex-row gap-4 items-start flex-1 min-h-0'
+        }`}
+      >
+        {/* Left Column: Step Cards List */}
+        <div
+          className={`${
+            isFullPage
+              ? 'xl:col-span-4 rounded-2xl bg-white border border-[#E2EBE5] p-5 shadow-2xs flex flex-col gap-3'
+              : 'w-[320px] shrink-0 flex flex-col gap-2.5'
+          }`}
+        >
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5">
               <span className="text-[12px] font-bold text-[#13241A] font-jakarta">
@@ -283,8 +324,14 @@ export default function Step1BuilderView({ onShowToast }: Step1BuilderViewProps)
           </div>
         </div>
 
-        {/* Right Column: Step Config Editor Form (Width: 490px) matching Figma [630:67] */}
-        <div className="w-[490px] shrink-0 rounded-xl bg-white border border-[#E2EBE5] p-4 flex flex-col gap-3.5 shadow-2xs">
+        {/* Right Column: Step Config Editor Form */}
+        <div
+          className={`${
+            isFullPage
+              ? 'xl:col-span-8 rounded-2xl bg-white border border-[#E2EBE5] p-6 flex flex-col gap-5 shadow-2xs'
+              : 'w-[490px] shrink-0 rounded-xl bg-white border border-[#E2EBE5] p-4 flex flex-col gap-3.5 shadow-2xs'
+          }`}
+        >
           {/* Header */}
           <div className="flex items-center justify-between pb-2 border-b border-[#E2EBE5]">
             <div>
