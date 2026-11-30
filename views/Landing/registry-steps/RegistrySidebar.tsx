@@ -8,6 +8,7 @@ interface RegistrySidebarProps {
   onNavClick?: (nav: 'dashboard' | 'queue' | 'builder' | 'units' | 'students' | 'audit' | 'settings') => void;
   isOfficerMode?: boolean; // Step 3 uses Mrs. Ngozi Eze
   onShowToast?: (msg: string) => void;
+  isFullPage?: boolean;
 }
 
 function ClearUsLogo({ size = 22 }: { size?: number }) {
@@ -192,6 +193,7 @@ export default function RegistrySidebar({
   onNavClick,
   isOfficerMode = false,
   onShowToast,
+  isFullPage = false,
 }: RegistrySidebarProps) {
   // Navigation definitions based on mode
   const adminNavItems: NavItemDef[] = [
@@ -221,33 +223,61 @@ export default function RegistrySidebar({
   const currentNavItems = isOfficerMode ? officerNavItems : adminNavItems;
 
   return (
-    <aside className="w-44 lg:w-48 bg-[#F7FBF8] border-r border-[#E2EBE5] flex flex-col justify-between shrink-0 select-none py-3 px-2.5 overflow-y-auto">
+    <aside
+      className={`bg-[#F7FBF8] border-r border-[#E2EBE5] flex flex-col justify-between shrink-0 select-none overflow-y-auto transition-all ${
+        isFullPage
+          ? 'w-69.25 h-screen py-5 px-4'
+          : 'w-44 lg:w-48 py-3 px-2.5'
+      }`}
+    >
       {/* Top Section: ClearUs Logo + Staff Profile Card + Nav */}
-      <div className="flex flex-col gap-2.5">
+      <div className={`flex flex-col ${isFullPage ? 'gap-4' : 'gap-2.5'}`}>
         {/* 1. ClearUs Brand Header matching Figma [630:259] / [630:1176] */}
-        <div className="flex items-center gap-2 px-1 pb-2 border-b border-[#E2EBE5]">
-          <ClearUsLogo size={22} />
+        <div
+          className={`flex items-center border-b border-[#E2EBE5] ${
+            isFullPage ? 'gap-2.5 px-2 pb-3.5' : 'gap-2 px-1 pb-2'
+          }`}
+        >
+          <ClearUsLogo size={isFullPage ? 28 : 22} />
           <div className="flex flex-col min-w-0">
-            <span className="text-[12px] font-bold text-[#13241A] font-jakarta leading-tight truncate">
+            <span
+              className={`font-bold text-[#13241A] font-jakarta leading-tight truncate ${
+                isFullPage ? 'text-[15px]' : 'text-[12px]'
+              }`}
+            >
               Clear<span className="text-[#15803D]">Us</span>
             </span>
-            <span className="text-[8px] text-[#8A9A90] font-sans leading-none mt-0.5 truncate">
+            <span
+              className={`text-[#8A9A90] font-sans leading-none truncate ${
+                isFullPage ? 'text-[9.5px] mt-1' : 'text-[8px] mt-0.5'
+              }`}
+            >
               Academic Network
             </span>
           </div>
         </div>
 
         {/* 2. Staff Profile Card directly below logo matching Figma Frame 22 [630:174] / [630:1067] */}
-        <div className="bg-white border border-[#E2EBE5] rounded-xl p-2 shadow-2xs flex flex-col gap-1.5">
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="relative w-6 h-6 rounded-full overflow-hidden border border-[#BBF7D0] shrink-0 bg-[#EAF7EE]">
+        <div
+          className={`bg-white border border-[#E2EBE5] shadow-2xs flex flex-col ${
+            isFullPage
+              ? 'rounded-2xl p-3.5 gap-2.5'
+              : 'rounded-xl p-2 gap-1.5'
+          }`}
+        >
+          <div className={`flex items-center min-w-0 ${isFullPage ? 'gap-3' : 'gap-2'}`}>
+            <div
+              className={`relative rounded-full overflow-hidden border-2 border-[#BBF7D0] shrink-0 bg-[#EAF7EE] ${
+                isFullPage ? 'w-11 h-11' : 'w-6 h-6 border'
+              }`}
+            >
               {isOfficerMode ? (
                 <Image
                   src="/images/mrs_ngozi_eze.jpg"
                   alt="Mrs. Ngozi Eze"
                   fill
                   className="object-cover"
-                  sizes="24px"
+                  sizes={isFullPage ? '44px' : '24px'}
                 />
               ) : (
                 <Image
@@ -255,26 +285,50 @@ export default function RegistrySidebar({
                   alt="Prof. Ibrahim Musa"
                   fill
                   className="object-cover"
-                  sizes="24px"
+                  sizes={isFullPage ? '44px' : '24px'}
                 />
               )}
             </div>
             <div className="flex flex-col min-w-0 flex-1">
-              <span className="text-[10px] font-bold text-[#13241A] font-jakarta truncate leading-tight">
+              <span
+                className={`font-bold text-[#13241A] font-jakarta truncate leading-tight ${
+                  isFullPage ? 'text-[13px]' : 'text-[10px]'
+                }`}
+              >
                 {isOfficerMode ? 'Mrs. Ngozi Eze' : 'Prof. Ibrahim Musa'}
               </span>
-              <span className="text-[8px] text-[#5E7165] truncate leading-tight">
+              <span
+                className={`text-[#5E7165] truncate leading-tight ${
+                  isFullPage ? 'text-[11px] mt-0.5' : 'text-[8px]'
+                }`}
+              >
                 {isOfficerMode ? 'Senior Bursar' : 'Registry Admin'}
               </span>
             </div>
           </div>
 
-          <div className="flex flex-col gap-1 pt-0.5 border-t border-[#E2EBE5]/60">
-            <span className="text-[7.5px] text-[#8A9A90] font-mono leading-none truncate">
-              {isOfficerMode ? 'Bursary & Student Accounts' : 'Staff ID: FUTO/STAFF/992'}
+          <div
+            className={`flex flex-col border-t border-[#E2EBE5]/60 ${
+              isFullPage ? 'gap-1.5 pt-1.5' : 'gap-1 pt-0.5'
+            }`}
+          >
+            <span
+              className={`text-[#8A9A90] font-mono leading-none truncate ${
+                isFullPage ? 'text-[9.5px]' : 'text-[7.5px]'
+              }`}
+            >
+              {isOfficerMode
+                ? 'Bursary & Student Accounts'
+                : isFullPage
+                ? 'Staff ID: DEMO/STAFF/992'
+                : 'Staff ID: FUTO/STAFF/992'}
             </span>
             <div>
-              <span className="inline-block px-1.5 py-0.5 rounded-full bg-[#15803D] text-[6.5px] font-bold text-white uppercase tracking-wider leading-none">
+              <span
+                className={`inline-block rounded-full bg-[#15803D] font-bold text-white uppercase tracking-wider leading-none ${
+                  isFullPage ? 'px-2 py-0.5 text-[8px]' : 'px-1.5 py-0.5 text-[6.5px]'
+                }`}
+              >
                 {isOfficerMode ? 'OFFICER · BURSARY ONLY' : 'ADMIN · ALL UNITS'}
               </span>
             </div>
@@ -282,7 +336,7 @@ export default function RegistrySidebar({
         </div>
 
         {/* 3. Navigation Items matching Figma Nav [630:183] / [630:1076] */}
-        <nav className="flex flex-col gap-0.5 mt-0.5">
+        <nav className={`flex flex-col ${isFullPage ? 'gap-1' : 'gap-0.5 mt-0.5'}`}>
           {currentNavItems.map((item) => {
             const isActive = isOfficerMode ? item.id === 'queue' : activeNav === item.id;
             const Icon = item.Icon;
@@ -296,21 +350,31 @@ export default function RegistrySidebar({
                   }
                   onShowToast?.(`Opened ${item.label}`);
                 }}
-                className={`w-full h-7.5 px-2 rounded-lg flex items-center justify-between transition-colors text-[10.5px] font-medium cursor-pointer ${
+                className={`w-full flex items-center justify-between transition-colors font-medium cursor-pointer ${
+                  isFullPage
+                    ? 'h-10 px-3 rounded-xl text-[13px]'
+                    : 'h-7.5 px-2 rounded-lg text-[10.5px]'
+                } ${
                   isActive
                     ? 'bg-[#EAF7EE] text-[#15803D] font-bold shadow-2xs'
                     : 'text-[#5E7165] hover:bg-[#F0F5F2] hover:text-[#13241A]'
                 }`}
               >
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className="w-3.5 h-3.5 flex items-center justify-center shrink-0">
+                <div className={`flex items-center min-w-0 ${isFullPage ? 'gap-2.5' : 'gap-2'}`}>
+                  <div
+                    className={`flex items-center justify-center shrink-0 ${
+                      isFullPage ? 'w-4.5 h-4.5' : 'w-3.5 h-3.5'
+                    }`}
+                  >
                     <Icon active={isActive} />
                   </div>
                   <span className="truncate">{item.label}</span>
                 </div>
                 {item.badge && (
                   <span
-                    className={`px-1.5 py-0.2 rounded-full text-[8px] font-bold shrink-0 ${
+                    className={`rounded-full font-bold shrink-0 ${
+                      isFullPage ? 'px-2 py-0.5 text-[10px]' : 'px-1.5 py-0.2 text-[8px]'
+                    } ${
                       isActive ? 'bg-[#16A34A] text-white' : 'bg-[#E2EBE5] text-[#5E7165]'
                     }`}
                   >
@@ -323,8 +387,16 @@ export default function RegistrySidebar({
 
           {/* ADMIN ONLY Locked Group for Officer Mode (Step 3) matching Frame 83 [630:1114] */}
           {isOfficerMode && (
-            <div className="flex flex-col gap-0.5 mt-1 pt-1.5 border-t border-[#E2EBE5]">
-              <span className="text-[7.5px] font-bold text-[#8A9A90] uppercase tracking-wider px-2 pb-0.5">
+            <div
+              className={`flex flex-col border-t border-[#E2EBE5] ${
+                isFullPage ? 'gap-1 mt-2 pt-2.5' : 'gap-0.5 mt-1 pt-1.5'
+              }`}
+            >
+              <span
+                className={`font-bold text-[#8A9A90] uppercase tracking-wider ${
+                  isFullPage ? 'text-[9px] px-3 pb-1' : 'text-[7.5px] px-2 pb-0.5'
+                }`}
+              >
                 ADMIN ONLY
               </span>
               {officerLockedAdminItems.map((item) => {
@@ -336,10 +408,18 @@ export default function RegistrySidebar({
                     onClick={() =>
                       onShowToast?.('Admin only: clearance configuration is managed by Registry')
                     }
-                    className="w-full h-7 px-2 rounded-lg flex items-center justify-between text-[10px] text-[#8A9A90] hover:bg-[#F0F5F2]/60 cursor-not-allowed transition-colors"
+                    className={`w-full flex items-center justify-between text-[#8A9A90] hover:bg-[#F0F5F2]/60 cursor-not-allowed transition-colors ${
+                      isFullPage
+                        ? 'h-9 px-3 rounded-xl text-[12px]'
+                        : 'h-7 px-2 rounded-lg text-[10px]'
+                    }`}
                   >
                     <div className="flex items-center gap-2 min-w-0 opacity-60">
-                      <div className="w-3.5 h-3.5 flex items-center justify-center shrink-0">
+                      <div
+                        className={`flex items-center justify-center shrink-0 ${
+                          isFullPage ? 'w-4.5 h-4.5' : 'w-3.5 h-3.5'
+                        }`}
+                      >
                         <Icon active={false} />
                       </div>
                       <span className="truncate">{item.label}</span>
@@ -354,10 +434,16 @@ export default function RegistrySidebar({
       </div>
 
       {/* Bottom Section: Need help? Card + Log out matching Figma Frame 3 [630:226] / [630:1143] */}
-      <div className="flex flex-col gap-2 pt-3 mt-2 border-t border-[#E2EBE5]">
+      <div
+        className={`flex flex-col border-t border-[#E2EBE5] ${
+          isFullPage ? 'gap-3 pt-4 mt-3' : 'gap-2 pt-3 mt-2'
+        }`}
+      >
         {/* Help Card */}
         <div
-          className="rounded-xl p-2.5 relative overflow-hidden border border-[#BBF7D0]"
+          className={`relative overflow-hidden border border-[#BBF7D0] ${
+            isFullPage ? 'rounded-2xl p-3.5' : 'rounded-xl p-2.5'
+          }`}
           style={{
             background: 'linear-gradient(145deg, #D1FAE5 0%, #A7F3D0 50%, #6EE7B7 100%)',
           }}
@@ -366,18 +452,32 @@ export default function RegistrySidebar({
           <div className="bg-[#76DD99] w-10 h-10 rounded-full blur-md absolute -top-3 -left-3 pointer-events-none" />
           <div className="bg-[#76DD99] w-10 h-10 rounded-full blur-md absolute -bottom-3 -right-3 pointer-events-none" />
 
-          <div className="relative z-10 flex flex-col gap-1.5">
+          <div className={`relative z-10 flex flex-col ${isFullPage ? 'gap-2' : 'gap-1.5'}`}>
             <div className="flex items-center gap-1.5">
               <HelpIcon />
-              <span className="text-[10px] font-bold text-[#13241A] font-jakarta">Need help?</span>
+              <span
+                className={`font-bold text-[#13241A] font-jakarta ${
+                  isFullPage ? 'text-[12px]' : 'text-[10px]'
+                }`}
+              >
+                Need help?
+              </span>
             </div>
-            <p className="text-[8.5px] text-[#374151] leading-tight">
+            <p
+              className={`text-[#374151] ${
+                isFullPage ? 'text-[10.5px] leading-snug' : 'text-[8.5px] leading-tight'
+              }`}
+            >
               Question about a submission? Contact the Registry.
             </p>
             <button
               type="button"
               onClick={() => onShowToast?.('Opening Registry Contact...')}
-              className="w-full py-1 bg-[#13241A] text-white text-[9px] font-semibold rounded-lg hover:bg-[#0D1A12] transition-colors cursor-pointer text-center mt-0.5"
+              className={`w-full bg-[#13241A] text-white font-semibold hover:bg-[#0D1A12] transition-colors cursor-pointer text-center ${
+                isFullPage
+                  ? 'py-1.5 text-[10.5px] rounded-xl mt-1'
+                  : 'py-1 text-[9px] rounded-lg mt-0.5'
+              }`}
             >
               Contact Registry
             </button>
@@ -388,10 +488,12 @@ export default function RegistrySidebar({
         <button
           type="button"
           onClick={() => onShowToast?.('Logging out of demo workspace...')}
-          className="flex items-center gap-2 px-1.5 py-1 text-[#33463A] hover:text-[#13241A] hover:bg-[#E2EBE5]/40 rounded-lg transition-colors cursor-pointer w-full"
+          className={`flex items-center gap-2 text-[#33463A] hover:text-[#13241A] hover:bg-[#E2EBE5]/40 rounded-xl transition-colors cursor-pointer w-full ${
+            isFullPage ? 'px-2.5 py-2 text-[12.5px]' : 'px-1.5 py-1 text-[10.5px]'
+          }`}
         >
           <LogOutIcon />
-          <span className="text-[10.5px] font-medium">Log out</span>
+          <span className="font-medium">Log out</span>
         </button>
       </div>
     </aside>

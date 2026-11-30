@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { TEMPORARY_PRESENTATION_DEMO_MODE } from '@/lib/mode';
 
 interface RegistryTopBarProps {
   searchQuery?: string;
@@ -77,10 +78,10 @@ export default function RegistryTopBar({
           </div>
           <div className="hidden sm:flex flex-col text-right leading-none">
             <span className="text-[10px] font-bold text-[#13241A] font-jakarta truncate max-w-44">
-              Federal University of Technology, Owerri
+              {TEMPORARY_PRESENTATION_DEMO_MODE ? 'Demo University' : 'Federal University of Technology, Owerri'}
             </span>
             <span className="text-[8px] text-[#15803D] font-mono mt-0.5">
-              futo.clearus.tech
+              {TEMPORARY_PRESENTATION_DEMO_MODE ? 'youruniversity.clearus.tech' : 'futo.clearus.tech'}
             </span>
           </div>
         </div>

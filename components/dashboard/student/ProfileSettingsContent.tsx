@@ -102,17 +102,45 @@ function ArrowRightIcon() {
   );
 }
 
+function ClearUsLogo({ size = 32 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect width="40" height="40" rx="10" fill="url(#profile_clearus_linear)" />
+      <path
+        d="M29.15 18.1514V23.6514M14.4834 20.4431V23.6514C14.4834 25.2098 16.9584 26.4014 19.9834 26.4014C23.0084 26.4014 25.4834 25.2098 25.4834 23.6514V20.4431M11.3667 17.3264L19.25 13.7514C19.4813 13.6505 19.731 13.5984 19.9834 13.5984C20.2358 13.5984 20.4854 13.6505 20.7167 13.7514L28.6 17.3264C28.755 17.4015 28.8857 17.5187 28.9772 17.6646C29.0686 17.8105 29.1171 17.9792 29.1171 18.1514C29.1171 18.3236 29.0686 18.4924 28.9772 18.6383C28.8857 18.7842 28.755 18.9014 28.6 18.9764L20.7167 22.5514C20.4854 22.6524 20.2358 22.7045 19.9834 22.7045C19.731 22.7045 19.4813 22.6524 19.25 22.5514L11.3667 18.9764C11.2117 18.9014 11.081 18.7842 10.9896 18.6383C10.8496 18.4924 10.8496 18.3236 10.8496 18.1514C10.8496 17.9792 10.8981 17.8105 10.9896 17.6646C11.081 17.5187 11.2117 17.4015 11.3667 17.3264Z"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        stroke="#DCFCE7"
+      />
+      <defs>
+        <linearGradient id="profile_clearus_linear" x1="0" y1="0" x2="28.2885" y2="28.2885" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#16A34A" />
+          <stop offset="1" stopColor="#15803D" />
+        </linearGradient>
+      </defs>
+    </svg>
+  );
+}
+
 export default function ProfileSettingsContent({
   user,
-  institution: _institution,
+  institution,
   onNavigate,
 }: ProfileSettingsContentProps) {
   const router = useRouter();
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
   const [profile, setProfile] = useState<StudentProfile | null>(null);
 
+  const isDemo =
+    institution?.code === 'DEMO' ||
+    institution?.name?.toLowerCase().includes('demo') ||
+    user.schoolCode === 'DEMO';
+  const schoolName = institution?.name || (isDemo ? 'Demo University' : 'Federal University of Technology, Owerri');
+  const schoolDomain = institution?.domain || (isDemo ? 'youruniversity.clearus.tech' : `${institution?.code?.toLowerCase() || 'futo'}.clearus.tech`);
+
   // Editable fields simulation
-  const [email, setEmail] = useState(user.email || 'chinedu.okonkwo@futo.edu.ng');
+  const [email, setEmail] = useState(user.email || (isDemo ? 'chinedu.okafor@youruniversity.edu.ng' : 'chinedu.okonkwo@futo.edu.ng'));
   const [isEditingEmail, setIsEditingEmail] = useState(false);
   const [phone, setPhone] = useState('+234 803 555 0142');
   const [isEditingPhone, setIsEditingPhone] = useState(false);
@@ -353,7 +381,7 @@ export default function ProfileSettingsContent({
                     Two-factor authentication
                   </h4>
                   <p className="text-[12px] text-[#9CA3AF]" style={{ fontFamily: 'Inter, sans-serif' }}>
-                    Required · codes are sent to c•••••u@futo.edu.ng
+                    Required · codes are sent to {user.email ? user.email.replace(/^([^@]{1})[^@]+(@.+)$/, '$1•••••$2') : (isDemo ? 'c•••••u@youruniversity.edu.ng' : 'c•••••u@futo.edu.ng')}
                   </p>
                 </div>
               </div>
@@ -393,21 +421,25 @@ export default function ProfileSettingsContent({
       <div className="w-[320px] shrink-0 border-l border-[#E2EBE5] p-6 space-y-6 overflow-y-auto">
         {/* University Crest Card */}
         <div className="rounded-2xl border border-[#E2EBE5] bg-white p-5 shadow-xs flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-[#F7FBF8] border border-[#E2EBE5] p-1 flex items-center justify-center shrink-0">
-            <Image
-              src="/images/futo-crest.png"
-              alt="University Crest"
-              width={36}
-              height={36}
-              className="object-contain"
-            />
+          <div className="w-11 h-11 rounded-xl bg-[#F7FBF8] border border-[#E2EBE5] p-1 flex items-center justify-center shrink-0 overflow-hidden">
+            {isDemo ? (
+              <ClearUsLogo size={32} />
+            ) : (
+              <Image
+                src={institution?.code === 'UNILAG' ? '/images/unilag-crest.png' : '/images/futo-crest.png'}
+                alt={`${schoolName} Crest`}
+                width={36}
+                height={36}
+                className="object-contain"
+              />
+            )}
           </div>
           <div>
             <h4 className="text-[13px] font-bold text-[#13241A] font-jakarta leading-tight">
-              Federal University of Technology, Owerri
+              {schoolName}
             </h4>
             <p className="text-[12px] text-[#15803D] font-medium font-sans mt-0.5">
-              futo.clearus.tech
+              {schoolDomain}
             </p>
           </div>
         </div>

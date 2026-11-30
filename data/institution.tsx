@@ -1,4 +1,36 @@
 import { Institution } from '../types/index';
+import { TEMPORARY_PRESENTATION_DEMO_MODE } from '@/lib/mode';
+
+export const DEMO_INSTITUTION: Institution = {
+  code: 'DEMO',
+  name: 'Demo University',
+  shortName: 'Demo Uni',
+  domain: 'youruniversity.clearus.tech',
+  motto: 'Excellence in Innovation and Service',
+  primaryColor: 'green',
+  accentColor: 'green',
+  colorTheme: {
+    primaryBg: 'bg-green-600',
+    primaryText: 'text-green-400',
+    primaryBorder: 'border-green-500/20',
+    accentBg: 'bg-green-500',
+    accentText: 'text-green-400',
+    bannerGradient: 'from-slate-950 via-neutral-950 to-green-950',
+    lightAccentBg: 'bg-green-950/20 text-green-400 border-green-500/20',
+  },
+  allowedDomains: ['youruniversity.edu.ng', 'youruniversity.clearus.tech', 'clearus.tech', 'gmail.com'],
+  departments: [
+    'Computer Science',
+    'Civil Engineering',
+    'Electrical & Electronic Engineering',
+    'Mechanical Engineering',
+  ],
+  stats: {
+    totalStudents: 14250,
+    pendingClearances: 840,
+    clearedThisMonth: 2950,
+  },
+};
 
 export const INSTITUTIONS: Institution[] = [
   {
@@ -220,5 +252,10 @@ export const INSTITUTIONS: Institution[] = [
 
 
 export const getInstitutionByCode = (code: string): Institution | undefined => {
-  return INSTITUTIONS.find(inst => inst.code.toUpperCase() === code.toUpperCase());
+  const normalized = code?.toUpperCase();
+  if (normalized === 'DEMO' || normalized === 'YOURUNIVERSITY') return DEMO_INSTITUTION;
+  if (TEMPORARY_PRESENTATION_DEMO_MODE && normalized === 'FUTO') {
+    return DEMO_INSTITUTION;
+  }
+  return INSTITUTIONS.find(inst => inst.code.toUpperCase() === normalized);
 };

@@ -5,6 +5,7 @@ import Image from 'next/image';
 
 interface Step3ReviewViewProps {
   onShowToast: (msg: string) => void;
+  isFullPage?: boolean;
 }
 
 const QUICK_RETURN_REASONS = [
@@ -14,7 +15,7 @@ const QUICK_RETURN_REASONS = [
   'Receipt image blurry or cut off at edges',
 ];
 
-export default function Step3ReviewView({ onShowToast }: Step3ReviewViewProps) {
+export default function Step3ReviewView({ onShowToast, isFullPage = false }: Step3ReviewViewProps) {
   const [decision, setDecision] = useState<'in_review' | 'approved' | 'returned'>('in_review');
   const [isReturnFormOpen, setIsReturnFormOpen] = useState(false);
   const [returnReason, setReturnReason] = useState(
@@ -63,29 +64,55 @@ export default function Step3ReviewView({ onShowToast }: Step3ReviewViewProps) {
   };
 
   return (
-    <div className="flex-1 flex flex-col bg-[#F7FAF8] overflow-y-auto text-[#13241A] select-none p-4 gap-3.5 min-w-[830px]">
+    <div
+      className={`flex-1 flex flex-col bg-[#F7FAF8] overflow-y-auto text-[#13241A] select-none ${
+        isFullPage
+          ? 'px-6 xl:px-8 py-6 gap-6 w-full max-w-7xl mx-auto'
+          : 'p-4 gap-3.5 min-w-[830px]'
+      }`}
+    >
       {/* Reviewer Header Bar */}
-      <div className="flex items-center justify-between gap-3 pb-2.5 border-b border-[#E2EBE5]">
-        <div className="flex items-center gap-2.5">
-          <div className="relative w-8 h-8 rounded-full overflow-hidden border border-[#BBF7D0] shrink-0 bg-[#EAF7EE]">
+      <div
+        className={`flex items-center justify-between gap-3 border-b border-[#E2EBE5] ${
+          isFullPage ? 'pb-4' : 'pb-2.5'
+        }`}
+      >
+        <div className={`flex items-center ${isFullPage ? 'gap-3.5' : 'gap-2.5'}`}>
+          <div
+            className={`relative rounded-full overflow-hidden border border-[#BBF7D0] shrink-0 bg-[#EAF7EE] ${
+              isFullPage ? 'w-13 h-13 border-2' : 'w-8 h-8'
+            }`}
+          >
             <Image
               src="/images/mrs_ngozi_eze.jpg"
               alt="Mrs. Ngozi Eze"
               fill
               className="object-cover"
-              sizes="32px"
+              sizes={isFullPage ? '52px' : '32px'}
             />
           </div>
           <div className="flex flex-col min-w-0">
             <div className="flex items-center gap-2">
-              <span className="text-[13px] font-bold text-[#13241A] font-jakarta leading-tight truncate">
+              <span
+                className={`font-bold text-[#13241A] font-jakarta leading-tight truncate ${
+                  isFullPage ? 'text-[20px]' : 'text-[13px]'
+                }`}
+              >
                 Mrs. Ngozi Eze
               </span>
-              <span className="px-2 py-0.5 rounded-full bg-[#EAF7EE] text-[#15803D] text-[9.5px] font-bold">
+              <span
+                className={`rounded-full bg-[#EAF7EE] text-[#15803D] font-bold ${
+                  isFullPage ? 'px-3 py-0.5 text-[11px]' : 'px-2 py-0.5 text-[9.5px]'
+                }`}
+              >
                 Bursary Unit
               </span>
             </div>
-            <p className="text-[10.5px] text-[#5E7165] leading-tight mt-0.5">
+            <p
+              className={`text-[#5E7165] leading-tight ${
+                isFullPage ? 'text-[13.5px] mt-1' : 'text-[10.5px] mt-0.5'
+              }`}
+            >
               Reviewing queue item #14 · Bursary clearance
             </p>
           </div>
@@ -94,18 +121,30 @@ export default function Step3ReviewView({ onShowToast }: Step3ReviewViewProps) {
         {/* Live Status Badge */}
         <div className="shrink-0 flex items-center gap-1.5">
           {decision === 'in_review' && (
-            <span className="px-2.5 py-1 rounded-full bg-[#FEF3C7] text-[#B45309] text-[10px] font-bold flex items-center gap-1.5">
+            <span
+              className={`rounded-full bg-[#FEF3C7] text-[#B45309] font-bold flex items-center gap-1.5 ${
+                isFullPage ? 'px-3.5 py-1.5 text-[12px]' : 'px-2.5 py-1 text-[10px]'
+              }`}
+            >
               <span className="w-1.5 h-1.5 rounded-full bg-[#D97706] animate-pulse" />
               Awaiting review
             </span>
           )}
           {decision === 'approved' && (
-            <span className="px-2.5 py-1 rounded-full bg-[#DCFCE7] text-[#15803D] text-[10px] font-bold flex items-center gap-1.5 animate-in fade-in">
+            <span
+              className={`rounded-full bg-[#DCFCE7] text-[#15803D] font-bold flex items-center gap-1.5 animate-in fade-in ${
+                isFullPage ? 'px-3.5 py-1.5 text-[12px]' : 'px-2.5 py-1 text-[10px]'
+              }`}
+            >
               <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A]" />✓ Approved & logged
             </span>
           )}
           {decision === 'returned' && (
-            <span className="px-2.5 py-1 rounded-full bg-[#FEE2E2] text-[#DC2626] text-[10px] font-bold flex items-center gap-1.5 animate-in fade-in">
+            <span
+              className={`rounded-full bg-[#FEE2E2] text-[#DC2626] font-bold flex items-center gap-1.5 animate-in fade-in ${
+                isFullPage ? 'px-3.5 py-1.5 text-[12px]' : 'px-2.5 py-1 text-[10px]'
+              }`}
+            >
               <span className="w-1.5 h-1.5 rounded-full bg-[#DC2626]" />
               Returned for correction
             </span>
@@ -114,9 +153,21 @@ export default function Step3ReviewView({ onShowToast }: Step3ReviewViewProps) {
       </div>
 
       {/* Main Review Layout: Document on left, Review decisions on right */}
-      <div className="flex flex-row gap-4 items-start flex-1 min-h-0">
-        {/* Left: Document Viewer (Width: 420px) */}
-        <div className="w-[420px] shrink-0 rounded-xl bg-white border border-[#E2EBE5] overflow-hidden flex flex-col justify-between shadow-2xs min-h-[380px]">
+      <div
+        className={`${
+          isFullPage
+            ? 'grid grid-cols-1 xl:grid-cols-12 gap-6 items-start flex-1 min-h-0'
+            : 'flex flex-row gap-4 items-start flex-1 min-h-0'
+        }`}
+      >
+        {/* Left: Document Viewer */}
+        <div
+          className={`${
+            isFullPage
+              ? 'xl:col-span-7 2xl:col-span-8 rounded-2xl bg-white border border-[#E2EBE5] overflow-hidden flex flex-col justify-between shadow-2xs min-h-[580px]'
+              : 'w-[420px] shrink-0 rounded-xl bg-white border border-[#E2EBE5] overflow-hidden flex flex-col justify-between shadow-2xs min-h-[380px]'
+          }`}
+        >
           {/* Doc Header */}
           <div className="h-8 px-3 bg-[#F7FAF8] border-b border-[#E2EBE5] flex items-center justify-between text-[11px]">
             <div className="flex items-center gap-2 min-w-0">
@@ -204,8 +255,14 @@ export default function Step3ReviewView({ onShowToast }: Step3ReviewViewProps) {
           </div>
         </div>
 
-        {/* Right: Review & Decision Panel (Width: 390px) */}
-        <div className="w-[390px] shrink-0 flex flex-col gap-2.5">
+        {/* Right: Review & Decision Panel */}
+        <div
+          className={`${
+            isFullPage
+              ? 'xl:col-span-5 2xl:col-span-4 flex flex-col gap-5'
+              : 'w-[390px] shrink-0 flex flex-col gap-2.5'
+          }`}
+        >
           {/* Student Info Card */}
           <div className="rounded-xl bg-white border border-[#E2EBE5] p-3 flex flex-col gap-2 shadow-2xs">
             <div className="flex items-center gap-2">

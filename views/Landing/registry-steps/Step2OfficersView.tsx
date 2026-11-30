@@ -5,6 +5,7 @@ import Image from 'next/image';
 
 interface Step2OfficersViewProps {
   onShowToast: (msg: string) => void;
+  isFullPage?: boolean;
 }
 
 interface UnitRecord {
@@ -17,15 +18,17 @@ interface UnitRecord {
   status: 'Active' | 'Needs officer';
 }
 
-export default function Step2OfficersView({ onShowToast }: Step2OfficersViewProps) {
+export default function Step2OfficersView({ onShowToast, isFullPage = false }: Step2OfficersViewProps) {
   const [activeTab, setActiveTab] = useState<'All' | 'Active' | 'Needs officer'>('All');
-  const [isModalOpen, setIsModalOpen] = useState(true); // Open by default as in Figma
+  const [isModalOpen, setIsModalOpen] = useState(!isFullPage); // On full page, start with table visible
   const [officerCount, setOfficerCount] = useState(9);
   const [pendingCount, setPendingCount] = useState(2);
 
   // Modal form state
   const [nameInput, setNameInput] = useState('Mrs. Ngozi Eze');
-  const [emailInput, setEmailInput] = useState('ngozi.eze@futo.edu.ng');
+  const [emailInput, setEmailInput] = useState(
+    isFullPage ? 'ngozi.eze@youruniversity.edu.ng' : 'ngozi.eze@futo.edu.ng'
+  );
   const [unitInput, setUnitInput] = useState('Bursary & Student Accounts');
   const [isUnitDropdownOpen, setIsUnitDropdownOpen] = useState(false);
   const [roleInput, setRoleInput] = useState<'Reviewer' | 'Lead reviewer'>('Lead reviewer');
@@ -101,17 +104,39 @@ export default function Step2OfficersView({ onShowToast }: Step2OfficersViewProp
   };
 
   return (
-    <div className="flex-1 flex flex-col bg-[#F7FAF8] overflow-y-auto text-[#13241A] select-none p-4 gap-3.5 relative min-w-[830px]">
+    <div
+      className={`flex-1 flex flex-col bg-[#F7FAF8] overflow-y-auto text-[#13241A] select-none relative ${
+        isFullPage
+          ? 'px-6 xl:px-8 py-6 gap-6 w-full max-w-7xl mx-auto'
+          : 'p-4 gap-3.5 min-w-[830px]'
+      }`}
+    >
       {/* Page Header */}
-      <div className="flex items-start justify-between gap-3 pb-1 border-b border-[#E2EBE5]">
+      <div
+        className={`flex items-start justify-between gap-3 border-b border-[#E2EBE5] ${
+          isFullPage ? 'pb-4' : 'pb-1'
+        }`}
+      >
         <div>
-          <span className="text-[9.5px] font-bold text-[#15803D] tracking-wider uppercase font-inter">
+          <span
+            className={`font-bold text-[#15803D] tracking-wider uppercase font-inter ${
+              isFullPage ? 'text-[12px]' : 'text-[9.5px]'
+            }`}
+          >
             REGISTRY · OFFICES AND STAFF
           </span>
-          <h2 className="text-[16px] font-bold text-[#13241A] font-jakarta leading-none mt-1">
+          <h2
+            className={`font-bold text-[#13241A] font-jakarta leading-none mt-1 ${
+              isFullPage ? 'text-[26px] sm:text-[28px]' : 'text-[16px]'
+            }`}
+          >
             Units & Officers
           </h2>
-          <p className="text-[10.5px] text-[#5E7165] mt-1 leading-snug">
+          <p
+            className={`text-[#5E7165] leading-snug ${
+              isFullPage ? 'text-[14px] mt-1.5' : 'text-[10.5px] mt-1'
+            }`}
+          >
             Units are clearance offices. Officers are verified staff who review submissions.
           </p>
         </div>
@@ -120,14 +145,18 @@ export default function Step2OfficersView({ onShowToast }: Step2OfficersViewProp
           <button
             type="button"
             onClick={() => onShowToast('New unit created')}
-            className="px-3 py-1.5 rounded-lg bg-white border border-[#E2EBE5] text-[10.5px] font-bold text-[#13241A] hover:bg-[#F0FDF4] transition-colors cursor-pointer shadow-2xs"
+            className={`bg-white border border-[#E2EBE5] font-bold text-[#13241A] hover:bg-[#F0FDF4] transition-colors cursor-pointer shadow-2xs ${
+              isFullPage ? 'px-4 py-2.5 rounded-xl text-[13px]' : 'px-3 py-1.5 rounded-lg text-[10.5px]'
+            }`}
           >
             + New unit
           </button>
           <button
             type="button"
             onClick={() => setIsModalOpen(true)}
-            className="px-3 py-1.5 rounded-lg bg-[#16A34A] text-white text-[10.5px] font-bold hover:bg-[#15803D] transition-colors cursor-pointer shadow-2xs"
+            className={`bg-[#16A34A] text-white font-bold hover:bg-[#15803D] transition-colors cursor-pointer shadow-2xs ${
+              isFullPage ? 'px-4 py-2.5 rounded-xl text-[13px]' : 'px-3 py-1.5 rounded-lg text-[10.5px]'
+            }`}
           >
             + Add officer
           </button>
@@ -135,49 +164,51 @@ export default function Step2OfficersView({ onShowToast }: Step2OfficersViewProp
       </div>
 
       {/* 4 Stat Cards in full 4 columns */}
-      <div className="grid grid-cols-4 gap-3">
-        <div className="rounded-xl bg-white border border-[#E2EBE5] p-2.5 flex flex-col gap-1 shadow-2xs">
+      <div className={`grid ${isFullPage ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5' : 'grid-cols-4 gap-3'}`}>
+        <div className={`rounded-xl bg-white border border-[#E2EBE5] flex flex-col shadow-2xs ${isFullPage ? 'p-5 gap-2 rounded-2xl' : 'p-2.5 gap-1'}`}>
           <div className="flex items-center justify-between">
-            <span className="text-[16px] font-bold text-[#13241A] font-jakarta leading-none">
+            <span className={`font-bold text-[#13241A] font-jakarta leading-none ${isFullPage ? 'text-[28px]' : 'text-[16px]'}`}>
               5
             </span>
-            <span className="text-[9px] text-[#B45309] font-bold bg-[#FEF3C7] px-1.5 py-0.5 rounded">
+            <span className={`text-[#B45309] font-bold bg-[#FEF3C7] rounded ${isFullPage ? 'text-[11px] px-2 py-0.5 rounded-full' : 'text-[9px] px-1.5 py-0.5'}`}>
               1 needs officer
             </span>
           </div>
-          <span className="text-[10px] font-semibold text-[#5E7165]">Active units</span>
+          <span className={`font-semibold text-[#5E7165] ${isFullPage ? 'text-[13px]' : 'text-[10px]'}`}>Active units</span>
         </div>
 
-        <div className="rounded-xl bg-white border border-[#E2EBE5] p-2.5 flex flex-col gap-1 shadow-2xs">
+        <div className={`rounded-xl bg-white border border-[#E2EBE5] flex flex-col shadow-2xs ${isFullPage ? 'p-5 gap-2 rounded-2xl' : 'p-2.5 gap-1'}`}>
           <div className="flex items-center justify-between">
-            <span className="text-[16px] font-bold text-[#13241A] font-jakarta leading-none">
+            <span className={`font-bold text-[#13241A] font-jakarta leading-none ${isFullPage ? 'text-[28px]' : 'text-[16px]'}`}>
               {officerCount}
             </span>
-            <span className="text-[9px] text-[#15803D] font-bold bg-[#DCFCE7] px-1.5 py-0.5 rounded">
+            <span className={`text-[#15803D] font-bold bg-[#DCFCE7] rounded ${isFullPage ? 'text-[11px] px-2 py-0.5 rounded-full' : 'text-[9px] px-1.5 py-0.5'}`}>
               All units
             </span>
           </div>
-          <span className="text-[10px] font-semibold text-[#5E7165]">Total officers</span>
+          <span className={`font-semibold text-[#5E7165] ${isFullPage ? 'text-[13px]' : 'text-[10px]'}`}>Total officers</span>
         </div>
 
-        <div className="rounded-xl bg-white border border-[#E2EBE5] p-2.5 flex flex-col gap-1 shadow-2xs">
+        <div className={`rounded-xl bg-white border border-[#E2EBE5] flex flex-col shadow-2xs ${isFullPage ? 'p-5 gap-2 rounded-2xl' : 'p-2.5 gap-1'}`}>
           <div className="flex items-center justify-between">
-            <span className="text-[16px] font-bold text-[#13241A] font-jakarta leading-none">
+            <span className={`font-bold text-[#13241A] font-jakarta leading-none ${isFullPage ? 'text-[28px]' : 'text-[16px]'}`}>
               {pendingCount}
             </span>
-            <span className="text-[9px] text-[#8A9A90] font-medium">awaiting setup</span>
+            <span className={`text-[#8A9A90] font-medium ${isFullPage ? 'text-[11px]' : 'text-[9px]'}`}>awaiting setup</span>
           </div>
-          <span className="text-[10px] font-semibold text-[#5E7165]">Pending invites</span>
+          <span className={`font-semibold text-[#5E7165] ${isFullPage ? 'text-[13px]' : 'text-[10px]'}`}>Pending invites</span>
         </div>
 
-        <div className="rounded-xl bg-white border border-[#E2EBE5] p-2.5 flex flex-col gap-1 shadow-2xs">
+        <div className={`rounded-xl bg-white border border-[#E2EBE5] flex flex-col shadow-2xs ${isFullPage ? 'p-5 gap-2 rounded-2xl' : 'p-2.5 gap-1'}`}>
           <div className="flex items-center justify-between">
-            <span className="text-[16px] font-bold text-[#13241A] font-jakarta leading-none">
+            <span className={`font-bold text-[#13241A] font-jakarta leading-none ${isFullPage ? 'text-[28px]' : 'text-[16px]'}`}>
               2
             </span>
-            <span className="text-[9px] text-[#15803D] font-bold">Published</span>
+            <span className={`text-[#15803D] font-bold ${isFullPage ? 'text-[11px] px-2 py-0.5 rounded-full bg-[#EAF7EE]' : 'text-[9px]'}`}>
+              Published
+            </span>
           </div>
-          <span className="text-[10px] font-semibold text-[#5E7165]">Clearances locked</span>
+          <span className={`font-semibold text-[#5E7165] ${isFullPage ? 'text-[13px]' : 'text-[10px]'}`}>Clearances locked</span>
         </div>
       </div>
 
@@ -209,14 +240,14 @@ export default function Step2OfficersView({ onShowToast }: Step2OfficersViewProp
       </div>
 
       {/* Units Table */}
-      <div className="rounded-xl bg-white border border-[#E2EBE5] overflow-hidden shadow-2xs flex-1">
-        <table className="w-full text-left border-collapse text-[11px]">
+      <div className={`bg-white border border-[#E2EBE5] overflow-hidden shadow-2xs flex-1 ${isFullPage ? 'rounded-2xl' : 'rounded-xl'}`}>
+        <table className={`w-full text-left border-collapse ${isFullPage ? 'text-[13px]' : 'text-[11px]'}`}>
           <thead>
-            <tr className="bg-[#F7FAF8] border-b border-[#E2EBE5] text-[10px] text-[#8A9A90] uppercase font-bold">
-              <th className="py-2.5 px-3">Unit</th>
-              <th className="py-2.5 px-3">Linked Clearance</th>
-              <th className="py-2.5 px-3">Assigned Lead Officer</th>
-              <th className="py-2.5 px-3 text-right">Status</th>
+            <tr className={`bg-[#F7FAF8] border-b border-[#E2EBE5] text-[#8A9A90] uppercase font-bold ${isFullPage ? 'text-[11px]' : 'text-[10px]'}`}>
+              <th className={isFullPage ? "py-3.5 px-4" : "py-2.5 px-3"}>Unit</th>
+              <th className={isFullPage ? "py-3.5 px-4" : "py-2.5 px-3"}>Linked Clearance</th>
+              <th className={isFullPage ? "py-3.5 px-4" : "py-2.5 px-3"}>Assigned Lead Officer</th>
+              <th className={`text-right ${isFullPage ? "py-3.5 px-4" : "py-2.5 px-3"}`}>Status</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#E2EBE5]/70">
@@ -226,53 +257,52 @@ export default function Step2OfficersView({ onShowToast }: Step2OfficersViewProp
                 onClick={() => onShowToast(`Unit selected: ${u.name}`)}
                 className="hover:bg-[#FBFDFB] transition-colors cursor-pointer"
               >
-                <td className="py-2 px-3 font-semibold text-[#13241A]">
+                <td className={`font-semibold text-[#13241A] ${isFullPage ? 'py-3.5 px-4' : 'py-2 px-3'}`}>
                   <div className="flex flex-col">
                     <span className="leading-tight">{u.name}</span>
-                    <span className="text-[9.5px] text-[#8A9A90] font-normal font-mono">
+                    <span className={`text-[#8A9A90] font-normal font-mono ${isFullPage ? 'text-[11px]' : 'text-[9.5px]'}`}>
                       /{u.id}
                     </span>
                   </div>
                 </td>
-                <td className="py-2 px-3 text-[#5E7165] font-medium text-[10.5px]">
+                <td className={`text-[#5E7165] font-medium ${isFullPage ? 'py-3.5 px-4 text-[12.5px]' : 'py-2 px-3 text-[10.5px]'}`}>
                   {u.clearance}
                 </td>
-                <td className="py-2 px-3">
+                <td className={isFullPage ? 'py-3.5 px-4' : 'py-2 px-3'}>
                   <div className="flex items-center gap-2">
                     {u.leadOfficerImg ? (
-                      <div className="relative w-5 h-5 rounded-full overflow-hidden border border-[#BBF7D0] shrink-0 bg-[#EAF7EE]">
+                      <div className={`relative rounded-full overflow-hidden border border-[#BBF7D0] shrink-0 bg-[#EAF7EE] ${isFullPage ? 'w-7 h-7' : 'w-5 h-5'}`}>
                         <Image
                           src={u.leadOfficerImg}
                           alt={u.leadOfficer}
                           fill
                           className="object-cover"
-                          sizes="20px"
+                          sizes={isFullPage ? '28px' : '20px'}
                         />
                       </div>
                     ) : (
-                      <div className="w-5 h-5 rounded-full bg-[#EAF7EE] text-[#15803D] text-[9px] font-bold flex items-center justify-center shrink-0">
-                        {u.name.charAt(0)}
+                      <div className={`rounded-full bg-[#EAF7EE] text-[#15803D] font-bold flex items-center justify-center shrink-0 ${isFullPage ? 'w-7 h-7 text-[10.5px]' : 'w-5 h-5 text-[8.5px]'}`}>
+                        {u.leadOfficer.charAt(0)}
                       </div>
                     )}
-                    <div className="flex flex-col min-w-0">
-                      <span className="text-[#13241A] font-bold truncate text-[10.5px]">
-                        {u.leadOfficer}
-                      </span>
-                      {u.officersCount > 1 && (
-                        <span className="text-[9px] text-[#5E7165] leading-none">
-                          +{u.officersCount - 1} other officers
-                        </span>
-                      )}
-                    </div>
+                    <span
+                      className={`truncate ${
+                        u.status === 'Needs officer'
+                          ? 'text-[#B45309] italic font-normal'
+                          : 'text-[#13241A] font-semibold'
+                      } ${isFullPage ? 'text-[13px]' : 'text-[10.5px]'}`}
+                    >
+                      {u.leadOfficer}
+                    </span>
                   </div>
                 </td>
-                <td className="py-2 px-3 text-right">
+                <td className={`text-right ${isFullPage ? 'py-3.5 px-4' : 'py-2 px-3'}`}>
                   <span
-                    className={`inline-block px-2 py-0.5 rounded-full text-[9px] font-bold ${
+                    className={`inline-block rounded-full font-bold ${
                       u.status === 'Active'
                         ? 'bg-[#DCFCE7] text-[#15803D]'
                         : 'bg-[#FEF3C7] text-[#B45309]'
-                    }`}
+                    } ${isFullPage ? 'px-3 py-1 text-[11px]' : 'px-2 py-0.5 text-[9px]'}`}
                   >
                     {u.status}
                   </span>
