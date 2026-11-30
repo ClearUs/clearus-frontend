@@ -25,7 +25,16 @@ export default function Step2OfficersView({ onShowToast }: Step2OfficersViewProp
   const [nameInput, setNameInput] = useState('Mrs. Ngozi Eze');
   const [emailInput, setEmailInput] = useState('ngozi.eze@youruniversity.clearus.tech');
   const [unitInput, setUnitInput] = useState('Bursary & Student Accounts');
+  const [isUnitDropdownOpen, setIsUnitDropdownOpen] = useState(false);
   const [roleInput, setRoleInput] = useState<'Reviewer' | 'Lead reviewer'>('Lead reviewer');
+
+  const UNIT_OPTIONS = [
+    'Bursary & Student Accounts',
+    'Library Services',
+    'Department (Computer Science)',
+    'Student Affairs',
+    'Sports Unit',
+  ];
 
   const units: UnitRecord[] = [
     {
@@ -300,21 +309,77 @@ export default function Step2OfficersView({ onShowToast }: Step2OfficersViewProp
                 </span>
               </div>
 
-              <div>
+              <div className="relative">
                 <label className="block text-[6.5px] font-semibold text-[#5E7165] mb-0.5">
                   Unit
                 </label>
-                <select
-                  value={unitInput}
-                  onChange={(e) => setUnitInput(e.target.value)}
-                  className="w-full h-6 px-1.5 rounded-md bg-[#F7FAF8] border border-[#E2EBE5] text-[7px] font-medium text-[#13241A] focus:outline-none focus:border-[#16A34A] focus:bg-white cursor-pointer"
+                {/* Headless Custom Dropdown Button */}
+                <button
+                  type="button"
+                  onClick={() => setIsUnitDropdownOpen((prev) => !prev)}
+                  className={`w-full h-6 px-2 rounded-md bg-[#F7FAF8] border flex items-center justify-between text-[7px] font-medium text-[#13241A] transition-all cursor-pointer ${
+                    isUnitDropdownOpen
+                      ? 'border-[#16A34A] ring-1 ring-[#16A34A]/30 bg-white'
+                      : 'border-[#E2EBE5] hover:bg-white hover:border-[#BBF7D0]'
+                  }`}
                 >
-                  <option value="Bursary & Student Accounts">Bursary & Student Accounts</option>
-                  <option value="Library Services">Library Services</option>
-                  <option value="Department (Computer Science)">Department (Computer Science)</option>
-                  <option value="Student Affairs">Student Affairs</option>
-                  <option value="Sports Unit">Sports Unit</option>
-                </select>
+                  <span className="truncate">{unitInput}</span>
+                  <svg
+                    className={`w-2.5 h-2.5 text-[#5E7165] transition-transform duration-200 shrink-0 ${
+                      isUnitDropdownOpen ? 'rotate-180 text-[#16A34A]' : ''
+                    }`}
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                  >
+                    <polyline points="6 9 12 15 18 9" />
+                  </svg>
+                </button>
+
+                {/* Headless Popover Menu */}
+                {isUnitDropdownOpen && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-40"
+                      onClick={() => setIsUnitDropdownOpen(false)}
+                    />
+                    <div className="absolute left-0 right-0 top-full mt-1 z-50 bg-white rounded-lg border border-[#E2EBE5] shadow-lg py-1 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+                      {UNIT_OPTIONS.map((unit) => {
+                        const isSelected = unitInput === unit;
+                        return (
+                          <button
+                            key={unit}
+                            type="button"
+                            onClick={() => {
+                              setUnitInput(unit);
+                              setIsUnitDropdownOpen(false);
+                              onShowToast(`Unit: ${unit}`);
+                            }}
+                            className={`w-full px-2 py-1.5 text-[6.5px] text-left flex items-center justify-between transition-colors cursor-pointer ${
+                              isSelected
+                                ? 'bg-[#EAF7EE] text-[#15803D] font-bold'
+                                : 'text-[#33463A] hover:bg-[#F7FAF8] hover:text-[#13241A]'
+                            }`}
+                          >
+                            <span className="truncate">{unit}</span>
+                            {isSelected && (
+                              <svg
+                                className="w-2.5 h-2.5 text-[#16A34A] shrink-0"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="3"
+                              >
+                                <polyline points="20 6 9 17 4 12" />
+                              </svg>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
               </div>
 
               <div>

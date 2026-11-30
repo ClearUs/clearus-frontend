@@ -44,6 +44,7 @@ export default function Step1BuilderView({ onShowToast }: Step1BuilderViewProps)
   ]);
 
   const [selectedStepId, setSelectedStepId] = useState<number>(1);
+  const [isSizeDropdownOpen, setIsSizeDropdownOpen] = useState(false);
   const activeStep = steps.find((s) => s.id === selectedStepId) || steps[0];
 
   const updateActiveStep = (partial: Partial<StepItem>) => {
@@ -305,9 +306,46 @@ export default function Step1BuilderView({ onShowToast }: Step1BuilderViewProps)
                     </button>
                   );
                 })}
-                <span className="px-1.5 py-0.5 rounded text-[6.5px] font-semibold bg-[#F7FAF8] border border-[#E2EBE5] text-[#5E7165]">
-                  Max 5 MB ▾
-                </span>
+                {/* Headless Size Dropdown */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setIsSizeDropdownOpen((prev) => !prev)}
+                    className="px-1.5 py-0.5 rounded text-[6.5px] font-semibold bg-[#F7FAF8] hover:bg-white border border-[#E2EBE5] text-[#5E7165] flex items-center gap-1 cursor-pointer transition-colors"
+                  >
+                    <span>{activeStep.maxSize}</span>
+                    <span className="text-[6px]">▾</span>
+                  </button>
+
+                  {isSizeDropdownOpen && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-40"
+                        onClick={() => setIsSizeDropdownOpen(false)}
+                      />
+                      <div className="absolute left-0 top-full mt-1 z-50 bg-white rounded-md border border-[#E2EBE5] shadow-md py-0.5 overflow-hidden w-20 animate-in fade-in zoom-in-95 duration-100">
+                        {['Max 2 MB', 'Max 5 MB', 'Max 10 MB'].map((sz) => (
+                          <button
+                            key={sz}
+                            type="button"
+                            onClick={() => {
+                              updateActiveStep({ maxSize: sz });
+                              setIsSizeDropdownOpen(false);
+                              onShowToast(`File limit set to ${sz}`);
+                            }}
+                            className={`w-full px-1.5 py-1 text-[6.5px] text-left block cursor-pointer transition-colors ${
+                              activeStep.maxSize === sz
+                                ? 'bg-[#EAF7EE] text-[#15803D] font-bold'
+                                : 'text-[#33463A] hover:bg-[#F7FAF8]'
+                            }`}
+                          >
+                            {sz}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
               </div>
             </div>
 
