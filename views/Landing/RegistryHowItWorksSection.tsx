@@ -1,15 +1,20 @@
 'use client';
 
 import React, { useState } from 'react';
-import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
+import RegistrySidebar from './registry-steps/RegistrySidebar';
+import RegistryTopBar from './registry-steps/RegistryTopBar';
+import Step1BuilderView from './registry-steps/Step1BuilderView';
+import Step2OfficersView from './registry-steps/Step2OfficersView';
+import Step3ReviewView from './registry-steps/Step3ReviewView';
+import Step4DashboardView from './registry-steps/Step4DashboardView';
 
 interface RegistryStep {
   number: string;
   title: string;
   description: string;
-  image: string;
-  alt: string;
+  navId: 'builder' | 'units' | 'queue' | 'dashboard';
+  placeholder: string;
 }
 
 const REGISTRY_STEPS: RegistryStep[] = [
@@ -18,37 +23,47 @@ const REGISTRY_STEPS: RegistryStep[] = [
     title: 'Build your clearances',
     description:
       'Set the steps, the documents students upload and the unit that reviews each. Publish once every step has an officer.',
-    image: '/images/registry-steps/step1.png',
-    alt: 'Step 1: Build your clearances process builder interface',
+    navId: 'builder',
+    placeholder: 'Search clearances or steps',
   },
   {
     number: '02',
     title: 'Invite your officers',
     description:
       'One reviewing officer per unit. They get an email link to set their own password and sign in on your school’s address.',
-    image: '/images/registry-steps/step2.png',
-    alt: 'Step 2: Invite your officers modal and unit management',
+    navId: 'units',
+    placeholder: 'Search units or officers',
   },
   {
     number: '03',
     title: 'Officers clear students',
     description:
       'Each officer sees only their unit’s queue. Approve a document or return it with a reason the student can fix.',
-    image: '/images/registry-steps/step3.png',
-    alt: 'Step 3: Review submission document viewer and approval decisions',
+    navId: 'queue',
+    placeholder: 'Search queue submissions',
   },
   {
     number: '04',
     title: 'Oversee every unit',
     description:
       'See every unit, what is waiting and for how long, plus an audit log of every decision.',
-    image: '/images/registry-steps/step4.png',
-    alt: 'Step 4: Registry admin overview dashboard and activity log',
+    navId: 'dashboard',
+    placeholder: 'Search clearances, units or audit',
   },
 ];
 
 export default function RegistryHowItWorksSection() {
   const [activeStep, setActiveStep] = useState<number>(0);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => {
+      setToastMessage((curr) => (curr === msg ? null : curr));
+    }, 2800);
+  };
+
+  const currentStepMeta = REGISTRY_STEPS[activeStep];
 
   return (
     <section
@@ -85,28 +100,62 @@ export default function RegistryHowItWorksSection() {
         {/* How row matching Figma [626:8] & Component Set [630:160] */}
         <div className="max-w-300 mx-auto flex flex-col lg:flex-row items-center lg:items-stretch justify-center gap-6 lg:gap-8">
           {/* =========================================================================
-              LEFT PANEL: PRODUCT PANEL [626:9] (620x560, r=20, bg=#DCFCE7)
+              LEFT PANEL: REAL INTERACTIVE PRODUCT PANEL [626:9] (620x560, r=20, bg=#DCFCE7)
              ========================================================================= */}
-          <div className="w-full lg:w-150 xl:w-155 shrink-0 aspect-620/560 rounded-[20px] overflow-hidden relative shadow-xs bg-[#DCFCE7]">
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={activeStep}
-                initial={{ opacity: 0, scale: 0.985 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.985 }}
-                transition={{ duration: 0.22, ease: 'easeOut' }}
-                className="relative w-full h-full select-none"
-              >
-                <Image
-                  src={REGISTRY_STEPS[activeStep].image}
-                  alt={REGISTRY_STEPS[activeStep].alt}
-                  fill
-                  priority
-                  className="object-contain"
-                  sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 620px"
+          <div className="w-full lg:w-150 xl:w-155 h-135 sm:h-140 lg:h-145 rounded-[20px] bg-[#DCFCE7] p-2 sm:p-3 lg:p-3.5 flex items-stretch justify-center relative shadow-xs overflow-hidden shrink-0">
+            {/* Step Page Window [626:10] */}
+            <div className="w-full h-full rounded-2xl bg-white border border-[#E2EBE5] shadow-xs overflow-hidden flex flex-row relative select-none">
+              {/* Common Mini Sidebar */}
+              <div className="hidden sm:flex h-full">
+                <RegistrySidebar
+                  activeNav={currentStepMeta.navId}
+                  isOfficerMode={activeStep === 2}
+                  onShowToast={showToast}
                 />
-              </motion.div>
-            </AnimatePresence>
+              </div>
+
+              {/* Main Content Pane */}
+              <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+                <RegistryTopBar
+                  placeholder={currentStepMeta.placeholder}
+                  onShowToast={showToast}
+                />
+
+                {/* Animated Interactive Step Views */}
+                <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative">
+                  <AnimatePresence mode="wait">
+                    <motion.div
+                      key={activeStep}
+                      initial={{ opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -4 }}
+                      transition={{ duration: 0.18, ease: 'easeOut' }}
+                      className="flex-1 flex flex-col min-w-0 h-full overflow-hidden"
+                    >
+                      {activeStep === 0 && <Step1BuilderView onShowToast={showToast} />}
+                      {activeStep === 1 && <Step2OfficersView onShowToast={showToast} />}
+                      {activeStep === 2 && <Step3ReviewView onShowToast={showToast} />}
+                      {activeStep === 3 && <Step4DashboardView onShowToast={showToast} />}
+                    </motion.div>
+                  </AnimatePresence>
+                </div>
+              </div>
+
+              {/* Floating Toast Notification inside Mockup */}
+              <AnimatePresence>
+                {toastMessage && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 10, scale: 0.95 }}
+                    className="absolute bottom-3 right-3 z-40 bg-[#13241A]/95 text-white text-[7.5px] font-medium py-1.5 px-3 rounded-lg shadow-lg flex items-center gap-1.5 backdrop-blur-xs border border-white/10"
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A] animate-pulse" />
+                    <span>{toastMessage}</span>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
           </div>
 
           {/* =========================================================================
@@ -127,7 +176,10 @@ export default function RegistryHowItWorksSection() {
                   id={`registry-step-tab-${index}`}
                   aria-selected={isActive}
                   aria-controls={`registry-step-panel-${index}`}
-                  onClick={() => setActiveStep(index)}
+                  onClick={() => {
+                    setActiveStep(index);
+                    showToast(`Loaded ${step.title}`);
+                  }}
                   className={`w-full rounded-2xl p-5 sm:p-6 flex items-start gap-4 text-left transition-all duration-300 cursor-pointer ${
                     isActive
                       ? 'bg-white border border-[#16A34A] ring-1 ring-[#16A34A] shadow-xs'
