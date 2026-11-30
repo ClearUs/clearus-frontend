@@ -102,42 +102,49 @@ export default function RegistryHowItWorksSection() {
           {/* =========================================================================
               LEFT PANEL: REAL INTERACTIVE PRODUCT PANEL [626:9] (620x560, r=20, bg=#DCFCE7)
              ========================================================================= */}
-          <div className="w-full lg:w-150 xl:w-155 h-135 sm:h-140 lg:h-145 rounded-[20px] bg-[#DCFCE7] p-2 sm:p-3 lg:p-3.5 flex items-stretch justify-center relative shadow-xs overflow-hidden shrink-0">
-            {/* Step Page Window [626:10] */}
-            <div className="w-full h-full rounded-2xl bg-white border border-[#E2EBE5] shadow-xs overflow-hidden flex flex-row relative select-none">
-              {/* Common Mini Sidebar */}
-              <div className="hidden sm:flex h-full">
+          <div className="w-full lg:w-155 xl:w-160 h-[560px] sm:h-[600px] lg:h-[630px] rounded-[24px] bg-[#DCFCE7] p-2.5 sm:p-3.5 lg:p-4 flex items-stretch justify-center relative shadow-xs overflow-hidden shrink-0">
+            {/* Step Page Window [626:10] with horizontal and vertical scrolling to prevent any squashing */}
+            <div className="w-full h-full rounded-2xl bg-white border border-[#E2EBE5] shadow-xs overflow-x-auto overflow-y-auto relative select-none">
+              {/* Inner live dashboard with intrinsic desktop width to ensure full layout fidelity and horizontal scrolling */}
+              <div className="min-w-[1030px] w-full min-h-[560px] h-full flex flex-row">
+                {/* Real Sidebar matching Figma Frame 88/79/58 - Always visible with full horizontal scroll */}
                 <RegistrySidebar
                   activeNav={currentStepMeta.navId}
                   isOfficerMode={activeStep === 2}
-                  onShowToast={showToast}
-                />
-              </div>
-
-              {/* Main Content Pane */}
-              <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
-                <RegistryTopBar
-                  placeholder={currentStepMeta.placeholder}
+                  onNavClick={(nav) => {
+                    if (nav === 'builder') setActiveStep(0);
+                    else if (nav === 'units') setActiveStep(1);
+                    else if (nav === 'queue') setActiveStep(2);
+                    else if (nav === 'dashboard') setActiveStep(3);
+                  }}
                   onShowToast={showToast}
                 />
 
-                {/* Animated Interactive Step Views */}
-                <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative">
-                  <AnimatePresence mode="wait">
-                    <motion.div
-                      key={activeStep}
-                      initial={{ opacity: 0, y: 4 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -4 }}
-                      transition={{ duration: 0.18, ease: 'easeOut' }}
-                      className="flex-1 flex flex-col min-w-0 h-full overflow-hidden"
-                    >
-                      {activeStep === 0 && <Step1BuilderView onShowToast={showToast} />}
-                      {activeStep === 1 && <Step2OfficersView onShowToast={showToast} />}
-                      {activeStep === 2 && <Step3ReviewView onShowToast={showToast} />}
-                      {activeStep === 3 && <Step4DashboardView onShowToast={showToast} />}
-                    </motion.div>
-                  </AnimatePresence>
+                {/* Main Content Pane */}
+                <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+                  <RegistryTopBar
+                    placeholder={currentStepMeta.placeholder}
+                    onShowToast={showToast}
+                  />
+
+                  {/* Animated Interactive Step Views */}
+                  <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto relative">
+                    <AnimatePresence mode="wait">
+                      <motion.div
+                        key={activeStep}
+                        initial={{ opacity: 0, y: 4 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -4 }}
+                        transition={{ duration: 0.18, ease: 'easeOut' }}
+                        className="flex-1 flex flex-col min-w-0 h-full"
+                      >
+                        {activeStep === 0 && <Step1BuilderView onShowToast={showToast} />}
+                        {activeStep === 1 && <Step2OfficersView onShowToast={showToast} />}
+                        {activeStep === 2 && <Step3ReviewView onShowToast={showToast} />}
+                        {activeStep === 3 && <Step4DashboardView onShowToast={showToast} />}
+                      </motion.div>
+                    </AnimatePresence>
+                  </div>
                 </div>
               </div>
 
@@ -148,7 +155,7 @@ export default function RegistryHowItWorksSection() {
                     initial={{ opacity: 0, y: 10, scale: 0.95 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                    className="absolute bottom-3 right-3 z-40 bg-[#13241A]/95 text-white text-[7.5px] font-medium py-1.5 px-3 rounded-lg shadow-lg flex items-center gap-1.5 backdrop-blur-xs border border-white/10"
+                    className="absolute bottom-3 right-3 z-40 bg-[#13241A]/95 text-white text-[11px] font-medium py-1.5 px-3 rounded-lg shadow-lg flex items-center gap-2 backdrop-blur-xs border border-white/10"
                   >
                     <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A] animate-pulse" />
                     <span>{toastMessage}</span>
