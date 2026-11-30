@@ -292,7 +292,7 @@ export default function RegistrySidebar({
                 type="button"
                 onClick={() => {
                   if (item.id !== 'activity') {
-                    onNavClick?.(item.id as any);
+                    onNavClick?.(item.id as "dashboard" | "queue" | "builder" | "units" | "students" | "audit" | "settings");
                   }
                   onShowToast?.(`Opened ${item.label}`);
                 }}
