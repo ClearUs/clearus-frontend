@@ -46,10 +46,15 @@ export async function POST(req: Request) {
         'Content-Type': 'application/x-www-form-urlencoded',
       },
       body: formParams.toString(),
+      signal: AbortSignal.timeout(15_000),
     });
 
-    if (!response.ok && response.status !== 302 && response.status !== 200) {
-      console.warn('Google form response status:', response.status);
+    if (!response.ok) {
+      console.error('Google form response status:', response.status);
+      return NextResponse.json(
+        { error: 'Failed to submit form' },
+        { status: 502 },
+      );
     }
 
     return NextResponse.json({ success: true });
