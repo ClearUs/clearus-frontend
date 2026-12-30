@@ -1,133 +1,83 @@
 'use client';
 
 import React, { useState } from 'react';
-import { User, Lock, Eye, EyeOff, ArrowRight, AlertCircle } from 'lucide-react';
+import { AuthAlert, AuthButton, AuthCard, AuthCheckbox, AuthField, AuthHeading, AuthLink, HelpLine, supportEmail } from '@/components/auth/AuthUI';
+import type { Audience } from '@/lib/authPaths';
 
 interface SignInFormProps {
-  institutionName: string;
-  onSubmit: (identifier: string, password: string) => Promise<void>;
-  onForgotPassword: () => void;
-  onRegister?: () => void;
-  errorMsg: string;
-  isLoading: boolean;
+  audience: Audience;
+  school: string;
+  staffDomain: string;
+  /** The same school's other sign-in page. */
+  otherSignIn: string;
+  initialIdentifier?: string;
+  /** `credentials` marks the fields; anything else, such as an outage, only shows the message. */
+  failure: { message: string; credentials: boolean } | null;
+  busy: boolean;
+  onSubmit: (identifier: string, password: string, remember: boolean) => void;
+  onForgot: (identifier: string) => void;
 }
 
-export default function SignInForm({
-  institutionName,
-  onSubmit,
-  onForgotPassword,
-  onRegister,
-  errorMsg,
-  isLoading,
-}: SignInFormProps) {
-  const [identifier, setIdentifier] = useState('');
+export default function SignInForm({ audience, school, staffDomain, otherSignIn, initialIdentifier = '', failure, busy, onSubmit, onForgot }: SignInFormProps) {
+  const staff = audience === 'staff';
+  const [identifier, setIdentifier] = useState(initialIdentifier);
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [keepSignedIn, setKeepSignedIn] = useState(false);
+  const [remember, setRemember] = useState(false);
+  const [tried, setTried] = useState(false);
 
-  const handleSubmit = async (e: React.SubmitEvent) => {
-    e.preventDefault();
-    await onSubmit(identifier, password);
+  const missing = {
+    identifier: tried && !identifier.trim() && (staff ? 'Enter your staff email address.' : 'Enter your matric number or email address.'),
+    password: tried && !password && 'Enter your password.',
+  };
+  const plain = !failure && !busy && !missing.identifier && !missing.password;
+
+  const submit = () => {
+    if (busy) return;
+    if (!identifier.trim() || !password) return setTried(true);
+    setTried(false);
+    onSubmit(identifier.trim(), password, remember);
+    setPassword('');
   };
 
   return (
-    <div className="w-full max-w-156.25">
-      <div className="bg-white rounded-[25px] p-10 md:px-20 md:py-16 shadow-sm border border-gray-100">
-        <div className="space-y-2 mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 tracking-tight">Welcome back</h1>
-          <p className="text-gray-500 text-sm">
-            Sign in to continue your clearance at {institutionName}.
-          </p>
+    <AuthCard onSubmit={submit}>
+      <AuthHeading title={staff ? 'Staff sign in' : 'Welcome back'}>{staff ? `Sign in to review clearances at ${school}.` : `Sign in to continue your clearance at ${school}.`}</AuthHeading>
+      {failure && <AuthAlert>{failure.message}</AuthAlert>}
+      <div className="flex flex-col gap-[18px]">
+        <AuthField
+          label={staff ? 'Staff email' : 'Matric number or email'}
+          icon="user"
+          type={staff ? 'email' : 'text'}
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          placeholder={staff ? `e.g. n.eze@${staffDomain}` : 'e.g. 2021/104928'}
+          value={identifier}
+          error={missing.identifier || (failure?.credentials ? 'Check this and try again.' : undefined)}
+          onChange={setIdentifier}
+        />
+        {/* The password is cleared as soon as it is sent, so the dots stand in while waiting. */}
+        <AuthField label="Password" icon="lock" type="password" autoComplete="current-password" placeholder="Enter your password" value={busy ? '••••••••••' : password} error={missing.password || undefined} onChange={setPassword} />
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+          <AuthCheckbox checked={remember} onChange={setRemember}>
+            Keep me signed in on this device
+          </AuthCheckbox>
+          <AuthLink onClick={() => onForgot(identifier.trim())}>Forgot password?</AuthLink>
         </div>
-
-        <form onSubmit={handleSubmit} className="space-y-5">
-          <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-gray-700">
-              Matric number or email
-            </label>
-            <div className="relative">
-              <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-gray-400" />
-              <input
-                type="text"
-                value={identifier}
-                onChange={e => setIdentifier(e.target.value)}
-                placeholder="e.g. 2021/104928"
-                className="w-full pl-11 pr-4 py-3 bg-white border border-gray-200 rounded-xl text-gray-900 placeholder-gray-400 text-sm focus:outline-none focus:border-green-600 focus:ring-2 focus:ring-green-600/10 transition-all"
-                required
-              />
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-gray-700">
-              Password
-            </label>
-            <div className="relative">
-              <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-gray-400" />
-              <input
-                type={showPassword ? 'text' : 'password'}
-                value={password}
-                onChange={e => setPassword(e.target.value)}
-                placeholder="Enter your password"
-                className="w-full pl-11 pr-11 py-3 bg-white border border-gray-200 rounded-xl text-gray-900 placeholder-gray-400 text-sm focus:outline-none focus:border-green-600 focus:ring-2 focus:ring-green-600/10 transition-all"
-                required
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors cursor-pointer"
-              >
-                {showPassword ? <EyeOff className="w-4.5 h-4.5" /> : <Eye className="w-4.5 h-4.5" />}
-              </button>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between">
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={keepSignedIn}
-                onChange={e => setKeepSignedIn(e.target.checked)}
-                className="w-4 h-4 rounded border-gray-300 text-green-600 focus:ring-green-600/20 cursor-pointer accent-green-700"
-              />
-              <span className="text-sm text-gray-500">Keep me signed in on this device</span>
-            </label>
-            <button
-              type="button"
-              onClick={onForgotPassword}
-              className="text-sm text-green-700 hover:text-green-800 font-medium cursor-pointer"
-            >
-              Forgot password?
-            </button>
-          </div>
-
-          {errorMsg && (
-            <div className="bg-red-50 text-red-700 border border-red-100 p-3.5 rounded-xl flex items-start gap-2.5 text-sm">
-              <AlertCircle className="w-4.5 h-4.5 text-red-500 shrink-0 mt-0.5" />
-              <span>{errorMsg}</span>
-            </div>
-          )}
-
-          <button
-            type="submit"
-            disabled={isLoading}
-            className="w-full py-3.5 bg-green-700 hover:bg-green-800 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold rounded-xl transition-colors text-sm flex items-center justify-center gap-2 cursor-pointer"
-          >
-            {isLoading ? 'Signing in...' : (
-              <>Sign in <ArrowRight className="w-4 h-4" /></>
-            )}
-          </button>
-        </form>
-
-        {onRegister && (
-          <p className="text-center text-sm text-gray-400 mt-6">
-            Don&apos;t have an account?{' '}
-            <button type="button" onClick={onRegister} className="text-green-700 hover:underline font-medium cursor-pointer">
-              Create an account
-            </button>
-          </p>
-        )}
       </div>
-    </div>
+      <AuthButton type="submit" arrow busy={busy && 'Signing in…'}>
+        Sign in
+      </AuthButton>
+      {plain && (
+        <>
+          <HelpLine question="Having trouble signing in?">
+            <AuthLink href={supportEmail('Help signing in')}>Contact support</AuthLink>
+          </HelpLine>
+          <HelpLine question={staff ? 'Are you a student?' : 'Staff or Registry officer?'}>
+            <AuthLink href={otherSignIn}>{staff ? 'Student sign in' : 'Staff sign in'}</AuthLink>
+          </HelpLine>
+        </>
+      )}
+    </AuthCard>
   );
 }

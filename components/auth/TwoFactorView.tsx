@@ -1,157 +1,88 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
-import { ShieldCheck, AlertCircle, OctagonAlert } from 'lucide-react';
-import OtpInput from './OtpInput';
+import React, { useState } from 'react';
+import OtpInput from '@/components/auth/OtpInput';
+import { AuthAlert, AuthButton, AuthCard, AuthHeading, AuthLink, AuthMark, clock, HelpLine, maskEmail, supportEmail, useCountdown } from '@/components/auth/AuthUI';
+
+export const EMPTY_CODE = Array<string>(6).fill('');
+const RESEND_SECONDS = 60;
+const CODE_SECONDS = 5 * 60;
 
 interface TwoFactorViewProps {
   email: string;
-  onVerify: (code: string) => Promise<void>;
+  onVerify: (code: string) => void;
   onResend: () => Promise<void>;
-  onBack: () => void;
   errorMsg: string;
   isLoading: boolean;
+  startExpired?: boolean;
 }
 
-export default function TwoFactorView({
-  email,
-  onVerify,
-  onResend,
-  onBack,
-  errorMsg,
-  isLoading,
-}: TwoFactorViewProps) {
-  const [digits, setDigits] = useState<string[]>(Array(6).fill(''));
-  const [countdown, setCountdown] = useState(119);
-  const [resending, setResending] = useState(false);
-
-  useEffect(() => {
-    if (countdown <= 0) return;
-    const t = setInterval(() => setCountdown(c => c - 1), 1000);
-    return () => clearInterval(t);
-  }, [countdown]);
-
-  const code = digits.join('');
-
-  const handleChange = useCallback(
-    (next: string[]) => {
-      setDigits(next);
-      const joined = next.join('');
-      if (joined.length === 6 && /^\d{6}$/.test(joined)) {
-        onVerify(joined);
-      }
-    },
-    [onVerify],
+/** "Did not get a code?" with the wait before another one can be sent. */
+export function ResendLine({ left, onResend }: { left: number; onResend: () => void }) {
+  return (
+    <HelpLine question="Did not get a code?">
+      {left > 0 ? <span className="font-medium tabular-nums text-[#15803D]">Resend in {clock(left)}</span> : <AuthLink onClick={onResend}>Resend code</AuthLink>}
+    </HelpLine>
   );
+}
 
-  const handleResend = async () => {
-    setResending(true);
-    try {
-      await onResend();
-      setCountdown(119);
-      setDigits(Array(6).fill(''));
-    } finally {
-      setResending(false);
-    }
+export default function TwoFactorView({ email, onVerify, onResend, errorMsg, isLoading, startExpired }: TwoFactorViewProps) {
+  const [digits, setDigits] = useState(EMPTY_CODE);
+  const [expiredEarly, setExpiredEarly] = useState(Boolean(startExpired));
+  const [life, restartLife] = useCountdown(CODE_SECONDS);
+  const [wait, restartWait] = useCountdown(RESEND_SECONDS);
+  const [sending, setSending] = useState(false);
+  const code = digits.join('');
+  const expired = expiredEarly || life === 0;
+
+  const change = (next: string[]) => {
+    setDigits(next);
+    if (next.every(Boolean) && !isLoading) onVerify(next.join(''));
   };
 
-  const maskedEmail =
-    email.length > 4
-      ? email.slice(0, 3) + '***' + email.slice(email.indexOf('@'))
-      : email;
+  const resend = async () => {
+    if (sending) return;
+    setSending(true);
+    await onResend();
+    setSending(false);
+    setDigits(EMPTY_CODE);
+    setExpiredEarly(false);
+    restartLife();
+    restartWait();
+  };
 
-  const mins = Math.floor(countdown / 60);
-  const secs = countdown % 60;
-
-  if (countdown <= 0 && code.length < 6) {
+  if (expired) {
     return (
-      <div className="w-full max-w-156.25">
-        <div className="bg-white rounded-[25px] p-10 md:px-20 md:py-16 shadow-sm border border-gray-100 text-center">
-          <div className="w-14 h-14 rounded-full bg-red-50 flex items-center justify-center mx-auto mb-5">
-            <OctagonAlert className="w-7 h-7 text-red-500" />
-          </div>
-          <h1 className="text-2xl font-bold text-gray-900 tracking-tight mb-2">
-            This code has expired
-          </h1>
-          <p className="text-gray-500 text-sm mb-8">
-            Codes are valid for 2 minutes. Request a new one to verify your identity.
-          </p>
-          <button
-            type="button"
-            onClick={handleResend}
-            disabled={resending}
-            className="w-full py-3.5 bg-green-700 hover:bg-green-800 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold rounded-xl transition-colors text-sm cursor-pointer"
-          >
-            {resending ? 'Sending...' : 'Send a new code'}
-          </button>
-          <a
-            href="mailto:support@clearus.tech?subject=Two-Factor%20Authentication%20Help"
-            className="mt-4 text-sm text-gray-500 hover:text-gray-700 cursor-pointer block"
-          >
-            Contact support
-          </a>
-        </div>
-      </div>
+      <AuthCard key="expired">
+        <AuthMark icon="clock" tone="red" />
+        <AuthHeading title="This code has expired">Codes work for 5 minutes. Send a new one to carry on.</AuthHeading>
+        <OtpInput value={EMPTY_CODE} onChange={() => {}} expired />
+        {errorMsg && <AuthAlert>{errorMsg}</AuthAlert>}
+        <AuthButton busy={sending && 'Sending…'} onClick={resend}>
+          Send a new code
+        </AuthButton>
+        <HelpLine>
+          <AuthLink href={supportEmail('Two-step verification help')}>Contact support</AuthLink>
+        </HelpLine>
+      </AuthCard>
     );
   }
 
   return (
-    <div className="w-full max-w-156.25">
-      <div className="bg-white rounded-[25px] p-10 md:px-20 md:py-16 shadow-sm border border-gray-100">
-        <div className="flex items-center gap-3 mb-2">
-          <div className="w-10 h-10 rounded-xl bg-green-50 flex items-center justify-center">
-            <ShieldCheck className="w-5 h-5 text-green-700" />
-          </div>
-          <h1 className="text-2xl font-bold text-gray-900 tracking-tight">
-            Two-step verification
-          </h1>
-        </div>
-
-        <p className="text-gray-500 text-sm mb-8">
-          We sent a 6-digit code to <span className="font-medium text-gray-700">{maskedEmail}</span>.
-          Enter it below to continue.
-        </p>
-
-        <div className="flex justify-center mb-6">
-          <OtpInput value={digits} onChange={handleChange} disabled={isLoading} />
-        </div>
-
-        {errorMsg && (
-          <div className="bg-red-50 text-red-700 border border-red-100 p-3.5 rounded-xl flex items-start gap-2.5 text-sm mb-4">
-            <AlertCircle className="w-4.5 h-4.5 text-red-500 shrink-0 mt-0.5" />
-            <span>{errorMsg}</span>
-          </div>
-        )}
-
-        <button
-          type="button"
-          onClick={() => onVerify(code)}
-          disabled={isLoading || code.length < 6}
-          className="w-full py-3.5 bg-green-700 hover:bg-green-800 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold rounded-xl transition-colors text-sm cursor-pointer"
-        >
-          {isLoading ? 'Verifying...' : 'Verify your account'}
-        </button>
-
-        <div className="text-center mt-6 text-sm text-gray-400 space-y-2">
-          <p>
-            <button type="button" onClick={onBack} className="text-green-700 hover:underline font-medium cursor-pointer">
-              Go to login.
-            </button>
-            {' '}Session{' '}
-            <span className="font-medium text-gray-600">
-              {mins.toString().padStart(2, '0')}:{secs.toString().padStart(2, '0')}
-            </span>
-          </p>
-          <p>
-            <a
-              href="mailto:support@clearus.tech?subject=Two-Factor%20Authentication%20Help"
-              className="text-gray-500 hover:text-gray-700 cursor-pointer"
-            >
-              Contact Support
-            </a>
-          </p>
-        </div>
-      </div>
-    </div>
+    <AuthCard key="enter" width={errorMsg ? 465 : 458} onSubmit={() => code.length === 6 && !isLoading && onVerify(code)}>
+      <AuthMark icon="shield" />
+      <AuthHeading title="Two-step verification">Enter the 6-digit code we sent to {maskEmail(email)}.</AuthHeading>
+      <OtpInput value={digits} onChange={change} disabled={isLoading} error={Boolean(errorMsg)} />
+      {errorMsg && <AuthAlert>{errorMsg}</AuthAlert>}
+      <AuthButton type="submit" disabled={code.length < 6} busy={isLoading && 'Checking…'}>
+        Verify and continue
+      </AuthButton>
+      <ResendLine left={wait} onResend={resend} />
+      {!errorMsg && (
+        <HelpLine>
+          <AuthLink href={supportEmail('Two-step verification help')}>Contact support</AuthLink>
+        </HelpLine>
+      )}
+    </AuthCard>
   );
 }

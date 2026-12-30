@@ -1,72 +1,81 @@
 'use client';
 
-import React, { useRef, useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
+import { cx } from '@/components/dashboard/student/shared/StudentUI';
 
 interface OtpInputProps {
   value: string[];
   onChange: (value: string[]) => void;
   disabled?: boolean;
-  autoFocus?: boolean;
+  error?: boolean;
+  /** The code ran out: the boxes are empty and closed. */
+  expired?: boolean;
 }
 
-export default function OtpInput({ value, onChange, disabled = false, autoFocus = true }: OtpInputProps) {
-  const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
+export default function OtpInput({ value, onChange, disabled = false, error = false, expired = false }: OtpInputProps) {
+  const boxes = useRef<(HTMLInputElement | null)[]>([]);
 
   useEffect(() => {
-    if (autoFocus) {
-      setTimeout(() => inputRefs.current[0]?.focus(), 100);
-    }
-  }, [autoFocus]);
+    if (!expired) boxes.current[0]?.focus({ preventScroll: true });
+  }, [expired]);
 
-  const handleChange = (val: string, index: number) => {
-    if (val && !/^\d$/.test(val)) return;
+  const fill = (digits: string, index: number) => {
     const next = [...value];
-    next[index] = val;
+    [...digits].slice(0, value.length - index).forEach((digit, offset) => (next[index + offset] = digit));
     onChange(next);
-    if (val && index < 5) {
-      inputRefs.current[index + 1]?.focus();
-    }
+    boxes.current[Math.min(index + digits.length, value.length - 1)]?.focus();
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, index: number) => {
-    if (e.key === 'Backspace') {
-      e.preventDefault();
+  const handleChange = (text: string, index: number) => {
+    const digits = text.replace(/\D/g, '');
+    if (!text) {
       const next = [...value];
-      if (value[index]) {
-        next[index] = '';
-        onChange(next);
-      } else if (index > 0) {
-        next[index - 1] = '';
-        onChange(next);
-        inputRefs.current[index - 1]?.focus();
-      }
-    }
+      next[index] = '';
+      onChange(next);
+    } else if (digits.length === 2 && value[index]) fill(digits.replace(value[index], ''), index);
+    // A whole code arrives at once when the phone fills it in.
+    else if (digits) fill(digits, index);
   };
 
-  const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
-    e.preventDefault();
-    const pasted = e.clipboardData.getData('text').trim();
-    if (/^\d{6}$/.test(pasted)) {
-      onChange(pasted.split(''));
-      inputRefs.current[5]?.focus();
+  const handleKeyDown = (event: React.KeyboardEvent, index: number) => {
+    if (event.key === 'ArrowLeft') boxes.current[index - 1]?.focus();
+    else if (event.key === 'ArrowRight') boxes.current[index + 1]?.focus();
+    else if (event.key === 'Backspace' && !value[index] && index > 0) {
+      event.preventDefault();
+      const next = [...value];
+      next[index - 1] = '';
+      onChange(next);
+      boxes.current[index - 1]?.focus();
     }
   };
 
   return (
-    <div className="flex w-full max-w-87 gap-1.5 sm:gap-3">
-      {value.map((digit, idx) => (
+    <div role="group" aria-label="6-digit code" className="flex gap-1.5 sm:gap-2.5">
+      {value.map((digit, index) => (
         <input
-          key={idx}
+          key={index}
+          ref={(element) => {
+            boxes.current[index] = element;
+          }}
           type="text"
           inputMode="numeric"
-          maxLength={1}
-          ref={el => { inputRefs.current[idx] = el; }}
+          autoComplete={index === 0 ? 'one-time-code' : 'off'}
+          aria-label={`Digit ${index + 1}`}
+          aria-invalid={error}
           value={digit}
-          onChange={e => handleChange(e.target.value, idx)}
-          onKeyDown={e => handleKeyDown(e, idx)}
-          onPaste={idx === 0 ? handlePaste : undefined}
-          disabled={disabled}
-          className="w-full min-w-0 max-w-12 h-14 bg-white border border-gray-200 rounded-xl text-center text-xl font-bold text-gray-900 focus:outline-none focus:border-green-600 focus:ring-2 focus:ring-green-600/10 transition-all disabled:opacity-50"
+          disabled={disabled || expired}
+          onFocus={(event) => event.target.select()}
+          onChange={(event) => handleChange(event.target.value, index)}
+          onKeyDown={(event) => handleKeyDown(event, index)}
+          onPaste={(event) => {
+            event.preventDefault();
+            const digits = event.clipboardData.getData('text').replace(/\D/g, '');
+            if (digits) fill(digits, digits.length >= value.length ? 0 : index);
+          }}
+          className={cx(
+            'h-14 w-full min-w-0 flex-1 rounded-xl text-center font-jakarta text-[24px] font-bold leading-8 text-[#13241A] outline-none transition-colors sm:h-16',
+            expired ? 'border border-[#C9D8CE] bg-[#F7FBF8]' : error ? 'border-2 border-[#B42318] bg-white' : 'border border-[#C9D8CE] bg-white focus:border-2 focus:border-[#16A34A]'
+          )}
         />
       ))}
     </div>

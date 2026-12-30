@@ -74,6 +74,7 @@ import {
 } from '@/data/staffBuilder';
 import type { ListedStudent } from '@/lib/studentList';
 import type { Institution, StaffProfile } from '@/types';
+import { authPath } from '@/lib/authPaths';
 
 interface AdminWorkspaceProps {
   institution: Institution;
@@ -426,7 +427,7 @@ export default function AdminWorkspaceCoordinator({ institution, profile: initia
     try {
       await fetch('/api/auth/logout', { method: 'POST' });
     } finally {
-      router.push('/auth/signed-out');
+      router.push(`${authPath(institution.code, 'student', 'signed-out')}?as=staff`);
     }
   };
 

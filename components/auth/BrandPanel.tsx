@@ -1,140 +1,98 @@
-'use client';
-
 import React from 'react';
 import Image from 'next/image';
+import { ClearUsMark } from '@/components/auth/ClearUsMark';
+import { Icon } from '@/components/dashboard/student/shared/StudentIcons';
 
-interface BrandPanelProps {
-  headline?: string;
-  headlineBreak?: string;
-  subDomain?: string;
-  authImage?: string;
-  features?: string[];
-  subtext?: string;
-  hasFeatures?: boolean
-}
+const PANELS = {
+  staff: {
+    title: ['Review every clearance,', 'one approval at a time.'],
+    features: ['Review submissions in one queue', 'Approve or return with a clear reason', 'Get notified when a student resubmits'],
+    photo: 'staff',
+  },
+  signIn: {
+    title: ['Clear every step,', 'one approval at a time.'],
+    features: ['Track every approval in one place', 'Upload documents securely', 'Stay updated on your clearance.'],
+    photo: 'student',
+  },
+  twoStep: {
+    title: ['Clear every step,', 'one approval at a time.'],
+    features: ['Track every approval in one place', 'Upload documents securely', 'Get notified when a staff responds'],
+    photo: 'student',
+  },
+  reset: {
+    title: ["Don't worry, you're", 'one step from getting back in.'],
+    features: ['Reset your password securely.', 'Get back to your clearance progress.', 'Pick up right where you left off.'],
+    photo: 'reset',
+  },
+  register: {
+    title: ['Your journey to clearance,', 'starts right here.'],
+    features: ['Set up your student account.', 'Keep your clearance details organized.', 'Take the first step towards getting cleared.'],
+    photo: 'register',
+  },
+  select: {
+    title: ['Your next chapter starts,', 'with the right campus.'],
+    features: ['Find your university.', 'Access the right clearance process.', 'Keep your academic journey moving.'],
+    photo: 'select',
+  },
+  signedOut: {
+    title: ['Every step forward,', 'Your progress stays with you.'],
+    text: "Your clearance journey is always here when you're ready to continue.",
+    photo: 'signed-out',
+  },
+} satisfies Record<string, { title: [string, string]; features?: string[]; text?: string; photo: string }>;
 
-function ClearUsLogo() {
+export type BrandPanelKind = keyof typeof PANELS;
+
+function Ring({ size, top, left, id }: { size: number; top: number; left: number; id: string }) {
   return (
-    <div className="flex items-center gap-2.5">
-      <div className="w-10 h-10 rounded-xl bg-white backdrop-blur-sm flex items-center justify-center">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M12 3L1 9L5 11.18V17.18L12 21L19 17.18V11.18L21 10.09V17H23V9L12 3ZM18.82 9L12 12.72L5.18 9L12 5.28L18.82 9ZM17 15.99L12 18.72L7 15.99V12.27L12 15L17 12.27V15.99Z" fill="#15803D" />
-        </svg>
-      </div>
-      <span className="text-lg font-bold tracking-tight text-white">
-        Clear<span className="text-green-300">Us</span>
-      </span>
-    </div>
-  );
-}
-
-function EllipseRing({ size, top, left, id }: { size: number; top: number; left: number; id: string }) {
-  const stroke = 60;
-  const r = (size - stroke) / 2;
-  return (
-    <svg
-      className="absolute pointer-events-none"
-      style={{ top, left, width: size, height: size }}
-      viewBox={`0 0 ${size} ${size}`}
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-    >
+    <svg aria-hidden="true" className="absolute" style={{ top, left }} width={size} height={size} viewBox="0 0 1 1" fill="none">
       <defs>
-        <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#328252" stopOpacity="0.7" />
-          <stop offset="100%" stopColor="#328252" stopOpacity="0.3" />
+        <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="0.7355" y1="0.0759" x2="0.3454" y2="0.5376">
+          <stop stopColor="#328252" stopOpacity="0.7" />
+          <stop offset="1" stopColor="#328252" stopOpacity="0.3" />
         </linearGradient>
       </defs>
-      <circle cx={size / 2} cy={size / 2} r={r} stroke={`url(#${id})`} strokeWidth={stroke} fill="none" />
+      <circle cx="0.5" cy="0.5" r={(size - 60) / 2 / size} stroke={`url(#${id})`} strokeWidth={60 / size} />
     </svg>
   );
 }
 
-function DecorativeEllipses() {
+/** The green half of the sign-in pages. */
+export default function BrandPanel({ kind }: { kind: BrandPanelKind }) {
+  const panel: { title: string[]; features?: string[]; text?: string; photo: string } = PANELS[kind];
   return (
-    <div className="absolute inset-0 overflow-hidden pointer-events-none">
-      <EllipseRing size={942} top={379} left={-333} id="grad-e2" />
-      <EllipseRing size={705} top={497.5} left={-214} id="grad-e1" />
-      <EllipseRing size={469} top={615.5} left={-96} id="grad-e3" />
-    </div>
-  );
-}
+    <div className="relative flex h-full flex-col overflow-hidden px-[10.06%] pb-[35px] pt-10 text-white">
+      <div className="pointer-events-none absolute inset-0">
+        <Ring id="ring-large" size={942} top={379} left={-333} />
+        <Ring id="ring-middle" size={705} top={497.5} left={-214} />
+        <Ring id="ring-small" size={469} top={615.5} left={-96} />
+      </div>
 
-function CircleTick() {
-  return (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <rect width="24" height="24" rx="12" fill="#16A34A" />
-      <path d="M16.3334 8.75L10.375 14.7083L7.66669 12" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" stroke="white" />
-    </svg>
-
-  )
-}
-
-const featuresData = [
-  'Track every approval in one place',
-  'Upload documents securely',
-  'Stay updated on your clearance.',
-];
-
-export default function BrandPanel({
-  headline = 'Clear every step,',
-  headlineBreak = 'one approval at a time.',
-  authImage = "/images/auth-hero.png",
-  features = featuresData,
-  subDomain,
-  subtext,
-  hasFeatures=true
-}: BrandPanelProps) {
-  return (
-    <div className="flex flex-col h-full text-white relative w-full">
-      <DecorativeEllipses />
-
-      {/* Frame 2: text content area */}
-      <div className="relative z-10 px-6 pt-12">
-        <ClearUsLogo />
-
-        <h1 className="text-[32px] lg:text-[38px] font-bold leading-[1.15] tracking-tight mt-6">
-          {headline}<br />
-          <span className='text-green-300'>{headlineBreak}</span>
-        </h1>
-        <p className='text-sm text-[#DCFCE7]'>{subtext}</p>
-
-        {hasFeatures && <ul className="space-y-3.5 mt-4">
-          {features.map((f) => (
-            <li key={f} className="flex items-center gap-3 text-sm text-white/90">
-              <CircleTick />
-              {f}
+      <ClearUsMark onDark />
+      <p className={`relative mt-[35px] whitespace-nowrap font-jakarta text-[clamp(22px,2.43vw,35px)] font-bold leading-[1.2857]`}>
+        {panel.title[0]}
+        <br />
+        <span className={kind === 'staff' ? undefined : 'text-[#BBF7D0]'}>{panel.title[1]}</span>
+      </p>
+      {panel.text && <p className="relative mt-5 text-[clamp(13px,1.111vw,16px)] xl:whitespace-nowrap leading-4 text-[#DCFCE7]">{panel.text}</p>}
+      {panel.features && (
+        <ul className="relative mt-[25px] flex flex-col gap-3.5">
+          {panel.features.map((feature) => (
+            <li key={feature} className="flex items-center gap-3 text-[14px] leading-[22px] text-[#DCFCE7]">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#16A34A] text-white">
+                <Icon name="check" size={13} />
+              </span>
+              {feature}
             </li>
           ))}
-        </ul>}
-      </div>
-
-      {/* Frame 3: hero image — 516x699, top 385, left 65, radius 15, border 0.5 white/35%, inner shadow */}
-      <div
-        className="absolute z-10 overflow-hidden left-[20%] top-[38%]"
-        style={{
-          width: 350,
-          height: 500,
-          // top: 385,
-          // left: 105,
-          borderRadius: 15,
-          border: '0.5px solid rgba(255,255,255,0.35)',
-          boxShadow: 'inset 0 0 5px rgba(255,255,255,0.25)',
-          background: '#E8E9EA',
-        }}
-      >
-        <Image
-          src={authImage}
-          alt="Student"
-          fill
-          className="object-cover"
-          priority
-        />
-      </div>
-
-      {subDomain && (
-        <p className="absolute bottom-5 left-16 z-10 text-[11px] text-white/30">{subDomain}</p>
+        </ul>
       )}
+
+      <div className={`relative min-h-0 flex-1 ${panel.text ? 'mt-[60px]' : 'mt-[55px]'}`}>
+        <div className={`relative max-h-full w-full overflow-hidden rounded-[15px] bg-[#E8E9EA] ${panel.text ? 'aspect-[516/783]' : 'aspect-[516/699]'}`}>
+          <Image src={`/images/auth/${panel.photo}.webp`} alt="" fill sizes="45vw" className="object-cover object-top" priority />
+        </div>
+      </div>
     </div>
   );
 }
