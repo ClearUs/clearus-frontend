@@ -195,9 +195,9 @@ export default function TimelineContent({
   };
 
   return (
-    <div className="flex-1 flex overflow-hidden min-w-0 bg-white">
+    <div className="flex-1 flex overflow-hidden min-w-0 bg-white max-lg:flex-col max-lg:overflow-y-auto">
       {/* Main scrollable column */}
-      <div className="flex-1 overflow-y-auto px-6 xl:px-10 py-8 min-w-0">
+      <div className="flex-1 overflow-y-auto px-6 xl:px-10 py-8 min-w-0 max-lg:flex-none max-lg:overflow-visible max-sm:px-4">
         {/* Page Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
           <div>
@@ -334,7 +334,7 @@ export default function TimelineContent({
                   {/* Card content */}
                   <div className="rounded-xl border border-[#E2EBE5] bg-white p-4.5 hover:border-[#C9D8CE] transition-all shadow-xs">
                     <div className="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 max-sm:flex-wrap">
                         <h3 className="text-[15px] font-bold text-[#13241A] font-jakarta">
                           {event.title}
                         </h3>
@@ -357,7 +357,7 @@ export default function TimelineContent({
                     {event.attachedDocName && (
                       <div className="mt-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[#E2EBE5] bg-[#F7FBF8] text-[12px] font-medium text-[#15803D]">
                         <FileIcon />
-                        <span>{event.attachedDocName}</span>
+                        <span className="max-sm:wrap-anywhere">{event.attachedDocName}</span>
                       </div>
                     )}
                   </div>
@@ -386,7 +386,7 @@ export default function TimelineContent({
       </div>
 
       {/* Right Column (Side Panels) */}
-      <div className="w-[320px] shrink-0 border-l border-[#E2EBE5] p-6 space-y-6 overflow-y-auto">
+      <div className="w-[320px] shrink-0 border-l border-[#E2EBE5] p-6 space-y-6 overflow-y-auto max-lg:w-full max-lg:border-l-0 max-lg:border-t max-lg:overflow-visible max-sm:px-4">
         {/* Waiting on you card */}
         <div
           className="rounded-2xl border border-[#BBF7D0] p-5 shadow-xs relative overflow-hidden"

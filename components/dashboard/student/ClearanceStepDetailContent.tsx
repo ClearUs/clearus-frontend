@@ -158,9 +158,9 @@ export default function ClearanceStepDetailContent({
   };
 
   return (
-    <div className="flex-1 flex overflow-hidden min-w-0 bg-white">
+    <div className="flex-1 flex overflow-hidden min-w-0 bg-white max-lg:flex-col max-lg:overflow-y-auto">
       {/* Main Column */}
-      <div className="flex-1 overflow-y-auto px-6 xl:px-8 py-6 min-w-0">
+      <div className="flex-1 overflow-y-auto px-6 xl:px-8 py-6 min-w-0 max-lg:flex-none max-lg:overflow-visible max-sm:px-4">
         {/* Breadcrumb */}
         <nav className="flex items-center gap-2 text-[13px] text-[#5F6D64] mb-5 font-sans flex-wrap">
           <button
@@ -183,9 +183,9 @@ export default function ClearanceStepDetailContent({
         </nav>
 
         {/* Step Header Card */}
-        <div className="rounded-2xl border border-[#E2EBE5] bg-white p-6 mb-5 shadow-xs">
+        <div className="rounded-2xl border border-[#E2EBE5] bg-white p-6 max-sm:p-4 mb-5 shadow-xs">
           <div className="flex items-start justify-between gap-4">
-            <div className="flex items-start gap-4">
+            <div className="flex items-start gap-4 max-sm:gap-2.5">
               <div
                 className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 ${
                   isApproved
@@ -210,7 +210,7 @@ export default function ClearanceStepDetailContent({
 
               <div>
                 <div className="flex items-center gap-2.5 flex-wrap">
-                  <h1 className="text-[20px] font-bold text-[#13241A] font-jakarta">
+                  <h1 className="text-[20px] max-sm:text-[18px] font-bold text-[#13241A] font-jakarta">
                     {currentStep.name.startsWith('Upload') ? currentStep.name : `Upload ${currentStep.name}`}
                   </h1>
 
@@ -277,7 +277,7 @@ export default function ClearanceStepDetailContent({
         )}
 
         {/* About this step Card */}
-        <div className="rounded-2xl border border-[#E2EBE5] bg-white p-6 mb-5 shadow-xs">
+        <div className="rounded-2xl border border-[#E2EBE5] bg-white p-6 max-sm:p-4 mb-5 shadow-xs">
           <h2 className="text-[16px] font-bold text-[#13241A] font-jakarta mb-2">About this step</h2>
           <p className="text-[14px] text-[#33463A] leading-relaxed mb-4" style={{ fontFamily: 'Inter, sans-serif' }}>
             {currentStep.aboutText || currentStep.description}
@@ -329,10 +329,10 @@ export default function ClearanceStepDetailContent({
 
         {/* Sample document Card */}
         {currentStep.sampleDocument && (
-          <div className="rounded-2xl border border-[#E2EBE5] bg-white p-6 mb-5 shadow-xs">
+          <div className="rounded-2xl border border-[#E2EBE5] bg-white p-6 max-sm:p-4 mb-5 shadow-xs">
             <h2 className="text-[16px] font-bold text-[#13241A] font-jakarta mb-3.5">Sample document</h2>
 
-            <div className="rounded-xl border border-[#E2EBE5] bg-[#F7FBF8] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="rounded-xl border border-[#E2EBE5] bg-[#F7FBF8] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 max-sm:wrap-anywhere">
               <div className="flex items-start gap-3.5">
                 <div className="w-10 h-10 rounded-xl bg-white border border-[#E2EBE5] flex items-center justify-center shrink-0 shadow-xs">
                   <FilePdfIcon />
@@ -351,7 +351,7 @@ export default function ClearanceStepDetailContent({
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 self-start sm:self-center shrink-0">
+              <div className="flex items-center gap-2 self-start sm:self-center shrink-0 max-sm:flex-wrap max-sm:shrink">
                 <button
                   type="button"
                   onClick={handleDownloadSample}
@@ -374,15 +374,15 @@ export default function ClearanceStepDetailContent({
         )}
 
         {/* Complete / Resubmit this step Card */}
-        <div className="rounded-2xl border border-[#E2EBE5] bg-white p-6 shadow-xs">
+        <div className="rounded-2xl border border-[#E2EBE5] bg-white p-6 max-sm:p-4 shadow-xs">
           <h2 className="text-[16px] font-bold text-[#13241A] font-jakarta mb-2">
             {isReturned ? 'Resubmit this step' : isApproved ? 'Uploaded document' : 'Complete this step'}
           </h2>
 
           {/* If returned, show previous file row */}
           {isReturned && currentStep.returnedInfo && (
-            <div className="rounded-xl border border-[#FECACA] bg-[#FEF2F2]/50 p-4 mb-4 flex items-center justify-between">
-              <div className="flex items-center gap-3">
+            <div className="rounded-xl border border-[#FECACA] bg-[#FEF2F2]/50 p-4 mb-4 flex items-center justify-between max-sm:flex-wrap max-sm:gap-2 max-sm:wrap-anywhere">
+              <div className="flex items-center gap-3 [&>svg]:shrink-0">
                 <FilePdfIcon />
                 <div>
                   <p className="text-[14px] font-medium text-[#13241A] font-jakarta">
@@ -401,8 +401,8 @@ export default function ClearanceStepDetailContent({
 
           {/* If approved, show submitted file */}
           {isApproved && currentStep.uploadedDocName && (
-            <div className="rounded-xl border border-[#DCFCE7] bg-[#F0FDF4] p-4 mb-4 flex items-center justify-between">
-              <div className="flex items-center gap-3">
+            <div className="rounded-xl border border-[#DCFCE7] bg-[#F0FDF4] p-4 mb-4 flex items-center justify-between max-sm:flex-wrap max-sm:gap-2 max-sm:wrap-anywhere">
+              <div className="flex items-center gap-3 [&>svg]:shrink-0">
                 <FilePdfIcon />
                 <div>
                   <p className="text-[14px] font-medium text-[#13241A] font-jakarta">
@@ -470,7 +470,7 @@ export default function ClearanceStepDetailContent({
       </div>
 
       {/* Right Rail */}
-      <div className="w-[320px] shrink-0 border-l border-[#E2EBE5] p-6 space-y-6 overflow-y-auto hidden lg:block">
+      <div className="w-[320px] shrink-0 border-l border-[#E2EBE5] p-6 space-y-6 overflow-y-auto max-lg:w-full max-lg:border-l-0 max-lg:border-t max-lg:overflow-visible max-sm:px-4">
         {/* Steps in this clearance Card */}
         <div className="rounded-2xl border border-[#E2EBE5] bg-white p-5 shadow-xs">
           <h3 className="text-[14px] font-semibold text-[#13241A] font-jakarta mb-3">

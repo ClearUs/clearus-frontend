@@ -95,9 +95,9 @@ export default function ClearanceDetailContent({
       : 0;
 
   return (
-    <div className="flex-1 flex overflow-hidden min-w-0 bg-white">
+    <div className="flex-1 flex overflow-hidden min-w-0 bg-white max-lg:flex-col max-lg:overflow-y-auto">
       {/* Main scrollable column */}
-      <div className="flex-1 overflow-y-auto px-6 xl:px-8 py-6 min-w-0">
+      <div className="flex-1 overflow-y-auto px-6 xl:px-8 py-6 min-w-0 max-lg:flex-none max-lg:overflow-visible max-sm:px-4">
         {/* Breadcrumb */}
         <nav className="flex items-center gap-2 text-[13px] text-[#5F6D64] mb-5 font-sans">
           <button
@@ -112,8 +112,8 @@ export default function ClearanceDetailContent({
         </nav>
 
         {/* Clearance Header Card */}
-        <div className="rounded-2xl border border-[#E2EBE5] bg-white p-6 mb-5 shadow-xs">
-          <div className="flex items-start justify-between mb-4">
+        <div className="rounded-2xl border border-[#E2EBE5] bg-white p-6 max-sm:p-4 mb-5 shadow-xs">
+          <div className="flex items-start justify-between mb-4 max-sm:flex-col max-sm:gap-2">
             <div className="flex items-start gap-3.5">
               <div
                 className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 ${
@@ -149,7 +149,7 @@ export default function ClearanceDetailContent({
             </div>
 
             <span
-              className={`text-[13px] font-sans ${
+              className={`text-[13px] font-sans max-sm:ml-14.5 ${
                 clearance.status === 'approved'
                   ? 'text-[#15803D] font-medium'
                   : 'text-[#5F6D64]'
@@ -257,7 +257,7 @@ export default function ClearanceDetailContent({
       </div>
 
       {/* Right Rail */}
-      <div className="w-[320px] shrink-0 border-l border-[#E2EBE5] p-6 space-y-6 overflow-y-auto">
+      <div className="w-[320px] shrink-0 border-l border-[#E2EBE5] p-6 space-y-6 overflow-y-auto max-lg:w-full max-lg:border-l-0 max-lg:border-t max-lg:overflow-visible max-sm:px-4">
         {/* About this clearance */}
         <div className="rounded-2xl border border-[#E2EBE5] bg-white p-5 shadow-xs">
           <h3 className="text-[15px] font-bold text-[#13241A] font-jakarta mb-4">

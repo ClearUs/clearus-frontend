@@ -115,7 +115,7 @@ export default function MyClearancesContent({
   };
 
   return (
-    <div className="flex-1 overflow-y-auto px-6 xl:px-10 py-8 min-w-0 bg-white">
+    <div className="flex-1 overflow-y-auto px-6 xl:px-10 py-8 min-w-0 bg-white max-sm:px-4">
       {/* Page Header */}
       <div className="mb-6">
         <h1 className="text-[26px] font-bold text-[#13241A] font-jakarta tracking-tight mb-1">

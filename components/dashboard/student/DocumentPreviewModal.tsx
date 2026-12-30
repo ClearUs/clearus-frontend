@@ -140,7 +140,7 @@ export default function DocumentPreviewModal({
       />
 
       {/* Modal Dialog matching Figma [205:5768] (960x682, r=20, fill=#FFFFFF) */}
-      <div className="relative w-full max-w-[960px] rounded-[20px] bg-white shadow-2xl overflow-hidden z-10 animate-in fade-in zoom-in-95 duration-150 flex flex-col">
+      <div className="relative w-full max-w-[960px] rounded-[20px] bg-white shadow-2xl overflow-hidden z-10 animate-in fade-in zoom-in-95 duration-150 flex flex-col max-lg:max-h-full max-lg:overflow-y-auto">
         {/* Header matching Figma [205:5769] (960x98, pad=[22,24,22,24], gap=14) */}
         <div className="flex items-center justify-between px-6 py-[22px] border-b border-[#F0F4F1] shrink-0">
           <div className="flex items-center gap-3.5 min-w-0">
@@ -177,9 +177,9 @@ export default function DocumentPreviewModal({
           {/* Preview Layout [205:5785] (912x560, gap=20, HORIZONTAL) */}
           <div className="flex flex-col lg:flex-row gap-5 items-start mt-6">
             {/* Preview Area [205:5786] (592x560, r=16, fill=#F7FBF8, stroke=#E2EBE5, pad=24) */}
-            <div className="w-full lg:w-[592px] h-[560px] rounded-2xl bg-[#F7FBF8] border border-[#E2EBE5] p-6 flex items-center justify-center shrink-0">
+            <div className="w-full lg:w-[592px] h-[560px] rounded-2xl bg-[#F7FBF8] border border-[#E2EBE5] p-6 flex items-center justify-center shrink-0 max-sm:p-4">
               {/* Page [205:5787] (380x512, r=6, fill=#FFFFFF, stroke=#E2EBE5, pad=36, gap=12) */}
-              <div className="w-[380px] h-[512px] rounded-[6px] bg-white border border-[#E2EBE5] p-9 flex flex-col justify-between select-none shadow-xs">
+              <div className="w-[380px] h-[512px] rounded-[6px] bg-white border border-[#E2EBE5] p-9 max-sm:w-full max-sm:p-5 max-sm:[&_div]:max-w-full flex flex-col justify-between select-none shadow-xs">
                 {/* Header lines: [205:5788] 220x16 (#C9D8CE), [205:5789] 150x10 (#E2EBE5) */}
                 <div className="space-y-2">
                   <div className="w-[220px] h-4 rounded-[3px] bg-[#C9D8CE]" />

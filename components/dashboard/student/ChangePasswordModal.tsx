@@ -78,7 +78,7 @@ export default function ChangePasswordModal({
       />
 
       {/* Modal Dialog */}
-      <div className="relative w-full max-w-125 rounded-2xl bg-white shadow-2xl border border-[#E2EBE5] overflow-hidden z-10 animate-in fade-in zoom-in-95 duration-150">
+      <div className="relative w-full max-w-125 rounded-2xl bg-white shadow-2xl border border-[#E2EBE5] overflow-hidden z-10 animate-in fade-in zoom-in-95 duration-150 max-lg:max-h-full max-lg:overflow-y-auto">
         {/* Header */}
         <div className="flex items-start justify-between p-6 pb-4 border-b border-[#F0F4F1]">
           <div className="flex items-center gap-3">

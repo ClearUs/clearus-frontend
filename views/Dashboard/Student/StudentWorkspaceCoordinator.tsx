@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import type { Institution, User } from '@/types';
 import StudentSidebar from '@/components/dashboard/student/Sidebar';
 import HeaderBar from '@/components/dashboard/student/HeaderBar';
@@ -21,13 +21,32 @@ interface StudentWorkspaceProps {
   user: User;
 }
 
+const NARROW = '(max-width: 1023px)';
+
 export default function StudentWorkspaceCoordinator({ institution, user }: StudentWorkspaceProps) {
   const [activeSection, setActiveSection] = useState('dashboard');
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  // null until the screen width is known
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean | null>(null);
   const [selectedClearanceId, setSelectedClearanceId] = useState<string | null>(null);
   const [selectedStepId, setSelectedStepId] = useState<string | null>(null);
   const [uploadModalContext, setUploadModalContext] = useState<UploadContext | null>(null);
   const [unreadCount, setUnreadCount] = useState(2);
+
+  // Below 1024px the sidebar rests as a slim bar and opens over the page.
+  useEffect(() => {
+    const narrow = window.matchMedia(NARROW);
+    const sync = () => setSidebarCollapsed(narrow.matches);
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && narrow.matches) setSidebarCollapsed(true);
+    };
+    sync();
+    narrow.addEventListener('change', sync);
+    window.addEventListener('keydown', closeOnEscape);
+    return () => {
+      narrow.removeEventListener('change', sync);
+      window.removeEventListener('keydown', closeOnEscape);
+    };
+  }, []);
 
   const handleSelectClearance = (clearanceId: string, stepId?: string) => {
     setSelectedClearanceId(clearanceId);
@@ -123,7 +142,7 @@ export default function StudentWorkspaceCoordinator({ institution, user }: Stude
   };
 
   return (
-    <div className="flex h-screen w-full bg-white overflow-hidden">
+    <div className="student-portal flex h-screen max-lg:h-dvh w-full bg-white overflow-hidden">
       <StudentSidebar
         user={user}
         activeSection={activeSection}
@@ -131,12 +150,17 @@ export default function StudentWorkspaceCoordinator({ institution, user }: Stude
           setSelectedClearanceId(null);
           setSelectedStepId(null);
           setActiveSection(section);
+          if (window.matchMedia(NARROW).matches) setSidebarCollapsed(true);
         }}
-        collapsed={sidebarCollapsed}
+        collapsed={sidebarCollapsed ?? false}
+        className={`h-screen max-lg:h-dvh max-lg:overflow-y-auto max-lg:overflow-x-hidden max-lg:[&>nav]:flex-[1_0_auto] max-lg:[&>nav]:pb-4 ${sidebarCollapsed ? '' : 'max-lg:fixed max-lg:left-0 max-lg:top-0 max-lg:z-40 max-lg:shadow-2xl'} ${sidebarCollapsed === null ? 'max-lg:hidden' : ''}`}
         onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
         unreadCount={unreadCount}
       />
-      <div className="flex-1 flex flex-col min-w-0">
+      {sidebarCollapsed === false && (
+        <div aria-hidden="true" onClick={() => setSidebarCollapsed(true)} className="fixed inset-0 z-30 bg-black/40 lg:hidden" />
+      )}
+      <div className={`flex-1 flex flex-col min-w-0 ${sidebarCollapsed ? '' : 'max-lg:pl-18'}`}>
         <HeaderBar
           institution={institution}
           onNavigate={(section) => {

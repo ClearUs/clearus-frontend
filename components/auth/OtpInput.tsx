@@ -53,7 +53,7 @@ export default function OtpInput({ value, onChange, disabled = false, autoFocus 
   };
 
   return (
-    <div className="flex gap-3">
+    <div className="flex w-full max-w-87 gap-1.5 sm:gap-3">
       {value.map((digit, idx) => (
         <input
           key={idx}
@@ -66,7 +66,7 @@ export default function OtpInput({ value, onChange, disabled = false, autoFocus 
           onKeyDown={e => handleKeyDown(e, idx)}
           onPaste={idx === 0 ? handlePaste : undefined}
           disabled={disabled}
-          className="w-12 h-14 bg-white border border-gray-200 rounded-xl text-center text-xl font-bold text-gray-900 focus:outline-none focus:border-green-600 focus:ring-2 focus:ring-green-600/10 transition-all disabled:opacity-50"
+          className="w-full min-w-0 max-w-12 h-14 bg-white border border-gray-200 rounded-xl text-center text-xl font-bold text-gray-900 focus:outline-none focus:border-green-600 focus:ring-2 focus:ring-green-600/10 transition-all disabled:opacity-50"
         />
       ))}
     </div>

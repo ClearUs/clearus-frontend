@@ -208,6 +208,7 @@ export default function StudentSidebar({
             </div>
             <button
               onClick={onToggleCollapse}
+              aria-label="Collapse sidebar"
               className="w-7 h-7 rounded-md flex items-center justify-center hover:bg-[#E8ECEB] transition-colors"
             >
               <SidebarCollapseIcon collapsed={collapsed} />
