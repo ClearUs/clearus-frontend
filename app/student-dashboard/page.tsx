@@ -1,7 +1,6 @@
 import React from 'react';
 import { DEMO_INSTITUTION, getInstitutionByCode, INSTITUTIONS } from '@/data/institution';
 import StudentWorkspaceCoordinator from '@/views/Dashboard/Student/StudentWorkspaceCoordinator';
-import { RoleProvider } from '@/context/RoleContext';
 import type { User } from '@/types';
 import { TEMPORARY_PRESENTATION_DEMO_MODE } from '@/lib/mode';
 
@@ -26,10 +25,8 @@ export default function StudentDashboardPage() {
   };
 
   return (
-    <RoleProvider initialRole="STUDENT">
-      <div className="h-screen w-screen bg-bg-dark text-body antialiased select-none overflow-hidden flex flex-col">
-        <StudentWorkspaceCoordinator institution={institution} user={demoStudent} />
-      </div>
-    </RoleProvider>
+    <div className="h-screen w-screen bg-white text-[#13241A] antialiased select-none overflow-hidden flex flex-col">
+      <StudentWorkspaceCoordinator institution={institution} user={demoStudent} />
+    </div>
   );
 }

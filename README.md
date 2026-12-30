@@ -186,7 +186,7 @@ app/              Routes, API routes and error screens
   auth/           School sign in and registration
 components/
   dashboard/      Student, officer and admin sections
-  shared/         Headers, footers and theme
+  shared/         Headers, footers and form controls
   system/         401, 403, 404 and 500 screens
 views/            Whole pages and dashboard coordinators
 lib/              Sessions, API client and helpers
