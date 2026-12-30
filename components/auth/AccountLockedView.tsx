@@ -1,63 +1,41 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { ShieldAlert } from 'lucide-react';
+import React, { useEffect } from 'react';
+import { AuthButton, AuthButtonLink, AuthCard, AuthHeading, AuthMark, clock, supportEmail, useCountdown } from '@/components/auth/AuthUI';
+import { Icon } from '@/components/dashboard/student/shared/StudentIcons';
 
 interface AccountLockedViewProps {
+  seconds?: number;
   onResetPassword: () => void;
-  lockDuration?: number;
+  onUnlocked: () => void;
 }
 
-export default function AccountLockedView({
-  onResetPassword,
-  lockDuration = 900,
-}: AccountLockedViewProps) {
-  const [countdown, setCountdown] = useState(lockDuration);
+export default function AccountLockedView({ seconds = 15 * 60, onResetPassword, onUnlocked }: AccountLockedViewProps) {
+  const [left] = useCountdown(seconds);
 
   useEffect(() => {
-    if (countdown <= 0) return;
-    const t = setInterval(() => setCountdown(c => c - 1), 1000);
-    return () => clearInterval(t);
-  }, [countdown]);
-
-  const mins = Math.floor(countdown / 60);
-  const secs = countdown % 60;
+    if (left === 0) onUnlocked();
+  }, [left, onUnlocked]);
 
   return (
-    <div className="w-full max-w-[625px]">
-      <div className="bg-white rounded-[25px] p-10 md:px-20 md:py-16 shadow-sm border border-gray-100 text-center">
-        <div className="w-14 h-14 rounded-full bg-red-50 flex items-center justify-center mx-auto mb-5">
-          <ShieldAlert className="w-7 h-7 text-red-500" />
+    <AuthCard width={456}>
+      <AuthMark icon="padlock" tone="red" />
+      <AuthHeading title="Account temporarily locked">Too many failed sign in attempts. For your security, you can try again after the timer ends, or reset your password now.</AuthHeading>
+      <div className="flex items-center gap-3 rounded-xl bg-[#FEE4E2] px-[18px] py-3.5 text-[#B42318]">
+        <Icon name="clock" size={20} />
+        <div className="flex flex-col gap-px">
+          <span className="text-[13px] leading-5">Try again in</span>
+          <span role="timer" className="font-jakarta text-[20px] font-bold leading-7 tabular-nums">
+            {clock(left)}
+          </span>
         </div>
-
-        <h1 className="text-2xl font-bold text-gray-900 tracking-tight mb-2">
-          Account temporarily locked
-        </h1>
-        <p className="text-gray-500 text-sm mb-6">
-          Too many failed sign-in attempts. For your security, you can try again after the timer ends, or reset your password below.
-        </p>
-
-        {countdown > 0 && (
-          <div className="inline-flex items-center gap-1.5 bg-red-50 text-red-600 text-sm font-semibold px-4 py-2 rounded-lg mb-8">
-            <span>{mins.toString().padStart(2, '0')}:{secs.toString().padStart(2, '0')}</span>
-          </div>
-        )}
-
-        <button
-          type="button"
-          onClick={onResetPassword}
-          className="w-full py-3.5 bg-green-700 hover:bg-green-800 text-white font-semibold rounded-xl transition-colors text-sm cursor-pointer"
-        >
-          Reset my password
-        </button>
-
-        <a
-          href="mailto:support@clearus.tech?subject=Account%20Locked%20Support"
-          className="mt-4 text-sm text-gray-500 hover:text-gray-700 cursor-pointer block"
-        >
-          Contact support
-        </a>
       </div>
-    </div>
+      <div className="flex flex-col gap-3">
+        <AuthButton onClick={onResetPassword}>Reset my password</AuthButton>
+        <AuthButtonLink variant="outline" href={supportEmail('My account is locked')}>
+          Contact support
+        </AuthButtonLink>
+      </div>
+    </AuthCard>
   );
 }

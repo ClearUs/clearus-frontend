@@ -17,11 +17,13 @@ function decodeJwtPayload(token: string): Record<string, unknown> {
 export async function POST(request: Request) {
   let email: string;
   let code: string;
+  let remember: boolean;
 
   try {
     const body = await request.json();
     email = body.email;
     code = body.code;
+    remember = body.remember === true;
   } catch {
     return Response.json(
       { detail: 'Invalid request body.' },
@@ -79,13 +81,16 @@ export async function POST(request: Request) {
       ...(isProduction && appDomain ? { domain: `.${appDomain}` } : {}),
     };
 
+    // "Keep me signed in on this device"
+    const keep = 60 * 60 * 24 * (remember ? 30 : 1);
+
     store.set('cu_access', data.access, { ...cookieBase, httpOnly: false, maxAge: 60 * 60 });
-    store.set('cu_refresh', data.refresh, { ...cookieBase, httpOnly: true, maxAge: 60 * 60 * 24 });
-    store.set('cu_role', role, { ...cookieBase, httpOnly: false, maxAge: 60 * 60 * 24 });
-    store.set('cu_email', email, { ...cookieBase, httpOnly: false, maxAge: 60 * 60 * 24 });
-    store.set('cu_user_id', userId, { ...cookieBase, httpOnly: false, maxAge: 60 * 60 * 24 });
+    store.set('cu_refresh', data.refresh, { ...cookieBase, httpOnly: true, maxAge: keep });
+    store.set('cu_role', role, { ...cookieBase, httpOnly: false, maxAge: keep });
+    store.set('cu_email', email, { ...cookieBase, httpOnly: false, maxAge: keep });
+    store.set('cu_user_id', userId, { ...cookieBase, httpOnly: false, maxAge: keep });
     if (tenant) {
-      store.set('cu_tenant', tenant, { ...cookieBase, httpOnly: false, maxAge: 60 * 60 * 24 });
+      store.set('cu_tenant', tenant, { ...cookieBase, httpOnly: false, maxAge: keep });
     }
 
     markReturning(store);

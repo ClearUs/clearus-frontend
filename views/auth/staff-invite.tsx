@@ -184,10 +184,10 @@ function VerifyStep({ institution, email, password, simulated }: { institution: 
     setError('');
     setLoading(true);
     // Sample invites have no real account: any code but 000000 is accepted, as in student registration.
-    const { ok, data } = simulated ? { ok: digits !== '000000', data: { detail: 'Invalid code. Please try again.' } } : await post('/api/auth/verify-2fa', { email, code: digits });
+    const { ok, data } = simulated ? { ok: digits !== '000000', data: { detail: 'That code is incorrect.' } } : await post('/api/auth/verify-2fa', { email, code: digits });
     if (!ok) {
       setLoading(false);
-      setError(data.detail || 'Invalid code. Please try again.');
+      setError(data.detail || 'That code is incorrect.');
     } else if (appDomain && !simulated) window.location.href = `https://${code}.${appDomain}/staff`;
     else router.push(`/staff/${institution.code}`);
   };
@@ -198,5 +198,5 @@ function VerifyStep({ institution, email, password, simulated }: { institution: 
     if (!ok) setError(data.detail || 'We couldn’t send a new code. Please try again.');
   };
 
-  return <TwoFactorView email={email} onVerify={verify} onResend={resend} onBack={() => router.push(`/auth/${institution.code}`)} errorMsg={error} isLoading={loading} />;
+  return <TwoFactorView email={email} onVerify={verify} onResend={resend} errorMsg={error} isLoading={loading} />;
 }
