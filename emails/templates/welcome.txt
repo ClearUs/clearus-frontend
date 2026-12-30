@@ -1,0 +1,19 @@
+Welcome to ClearUs, {{ first_name }}
+
+Your school admin has created your ClearUs account. Use the details below to sign in and start your graduation clearance.
+
+Portal: https://{{ school_domain }}
+Sign-in email: {{ email }}
+
+Set your password: {{ set_password_url }}
+
+This invite link expires in {{ expires_in }}. If it expires, ask your school admin to send you a new one.
+
+Two-step verification is required on every account. We will email a 6-digit code to this address each time you sign in.
+
+--
+You are receiving this email because you have a ClearUs account at {{ school_name }}.
+Privacy: https://clearus.tech/privacy
+Terms: https://clearus.tech/terms
+Contact support: support@clearus.tech
+© 2026 ClearUs Digital Infrastructure Limited
