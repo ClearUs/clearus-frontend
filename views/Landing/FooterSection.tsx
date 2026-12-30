@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
+import { rootUrl } from '@/lib/rootUrl';
 
 function ClearUsLogo() {
   return (
@@ -29,6 +30,9 @@ export default function FooterSection() {
     const element = document.getElementById(id);
     if (element) {
       element.scrollIntoView({ behavior: 'smooth' });
+    } else {
+      // Other pages (the 404 page) have no sections of their own.
+      window.location.href = rootUrl(`/#${id}`);
     }
   };
 

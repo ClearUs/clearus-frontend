@@ -1,12 +1,14 @@
 import { cookies } from 'next/headers';
-import { redirect } from 'next/navigation';
+import { forbidden, redirect, unauthorized } from 'next/navigation';
 import { getInstitutionByCode } from '@/data/institution';
 import { isDevMode, TEMPORARY_PRESENTATION_DEMO_MODE } from '@/lib/mode';
-import type { User } from '@/types';
+import { RETURNING_COOKIE } from '@/lib/sessionCookies';
+import type { StaffRole, User } from '@/types';
 
 export type AppRole = User['role'];
 
 const ROLE_COOKIE = 'cu_role';
+const STAFF_ROLE_COOKIE = 'cu_staff_role';
 
 export async function getSessionRole(): Promise<AppRole | null> {
   const store = await cookies();
@@ -15,6 +17,16 @@ export async function getSessionRole(): Promise<AppRole | null> {
   // If temporary demo mode is enabled, supply student role for unauthenticated presentation
   if (TEMPORARY_PRESENTATION_DEMO_MODE) return 'student';
   return null;
+}
+
+/**
+ * Which staff workspace to open. Anything other than an explicit admin value
+ * is treated as an officer. This only picks the screens: the cookie can be
+ * edited in the browser, so the API must check admin rights itself.
+ */
+export async function getStaffRole(): Promise<StaffRole> {
+  const store = await cookies();
+  return store.get(STAFF_ROLE_COOKIE)?.value === 'admin' ? 'admin' : 'officer';
 }
 
 export async function getAccessToken(): Promise<string | null> {
@@ -93,10 +105,13 @@ export async function requireRole(schoolCode: string, role: AppRole): Promise<Us
           : { staffId: `STAFF/${code}/0001`, department: fallbackDept }),
       };
     }
+    // Someone who was signed in before sees that the session expired; anyone else just signs in.
+    if ((await cookies()).has(RETURNING_COOKIE)) unauthorized();
     redirect(`/auth/${schoolCode}`);
   }
   if (user.role !== role) {
     if (!TEMPORARY_PRESENTATION_DEMO_MODE) {
+      if (role === 'staff') forbidden();
       redirect(`/${user.role}/${schoolCode}`);
     }
   }

@@ -1,5 +1,7 @@
 'use client';
 
+import { isDevMode } from '@/lib/mode';
+
 export class ClientApiError extends Error {
   constructor(
     public status: number,
@@ -15,7 +17,10 @@ export class ClientApiError extends Error {
 }
 
 async function tryRefresh(): Promise<boolean> {
+  const signedIn = /(^|; )cu_role=/.test(document.cookie);
   const res = await fetch('/api/auth/refresh', { method: 'POST' });
+  // The session has ended and its cookies are gone: the server now shows the expired page.
+  if (res.status === 401 && signedIn && !isDevMode()) window.location.reload();
   return res.ok;
 }
 

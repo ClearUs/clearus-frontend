@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import ThemeProvider from "@/components/shared/ThemeProvider";
+import { fontVariables } from "@/lib/fonts";
 
 export const viewport: Viewport = {
   themeColor: "#16A34A",
@@ -81,7 +82,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className={fontVariables} suppressHydrationWarning>
       <body className="bg-bg-dark text-body antialiased select-none custom-scrollbar">
         <ThemeProvider>{children}</ThemeProvider>
       </body>

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { rootUrl } from '@/lib/rootUrl';
 
 interface NavbarProps {
   onFindSchoolClick?: () => void;
@@ -41,6 +42,9 @@ export default function LandingNavbar({ onFindSchoolClick }: NavbarProps) {
     const element = document.getElementById(id);
     if (element) {
       element.scrollIntoView({ behavior: 'smooth' });
+    } else {
+      // Other pages (the 404 page) have no sections of their own.
+      window.location.href = rootUrl(`/#${id}`);
     }
   };
 

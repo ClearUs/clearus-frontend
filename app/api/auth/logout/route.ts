@@ -1,13 +1,8 @@
 import { cookies } from 'next/headers';
+import { clearSession } from '@/lib/sessionCookies';
 
 export async function POST() {
-  const store = await cookies();
-  store.delete('cu_access');
-  store.delete('cu_refresh');
-  store.delete('cu_role');
-  store.delete('cu_email');
-  store.delete('cu_user_id');
-  store.delete('cu_tenant');
+  clearSession(await cookies(), { signedOut: true });
 
   return Response.json({ logged_out: true });
 }
