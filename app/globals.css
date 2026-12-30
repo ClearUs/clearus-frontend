@@ -50,3 +50,23 @@
 .animate-float-reverse {
   animation: float-reverse 5.5s ease-in-out infinite;
 }
+
+/* Printing a clearance certificate prints only the certificate. */
+@media print {
+  body:has(.print-sheet) * {
+    visibility: hidden;
+  }
+
+  body:has(.print-sheet) .print-sheet,
+  body:has(.print-sheet) .print-sheet * {
+    visibility: visible;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  body:has(.print-sheet) .print-sheet {
+    position: fixed;
+    inset: 0;
+    border: 0;
+  }
+}

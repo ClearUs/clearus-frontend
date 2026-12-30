@@ -1,43 +1,28 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import type { Institution, User } from '@/types';
-import StudentSidebar from '@/components/dashboard/student/Sidebar';
+import { MotionConfig } from 'framer-motion';
 import HeaderBar from '@/components/dashboard/student/HeaderBar';
-import OverviewContent from '@/components/dashboard/student/OverviewContent';
-import MyClearancesContent from '@/components/dashboard/student/MyClearancesContent';
-import ClearanceDetailContent from '@/components/dashboard/student/ClearanceDetailContent';
-import ClearanceStepDetailContent from '@/components/dashboard/student/ClearanceStepDetailContent';
-import DocumentVaultContent from '@/components/dashboard/student/DocumentVaultContent';
-import TimelineContent from '@/components/dashboard/student/TimelineContent';
-import NotificationsContent from '@/components/dashboard/student/NotificationsContent';
-import ProfileSettingsContent from '@/components/dashboard/student/ProfileSettingsContent';
-import UploadDocumentModal, {
-  type UploadContext,
-} from '@/components/dashboard/student/UploadDocumentModal';
-
-interface StudentWorkspaceProps {
-  institution: Institution;
-  user: User;
-}
+import SessionTimeout from '@/components/dashboard/student/SessionTimeoutModal';
+import StudentSidebar from '@/components/dashboard/student/Sidebar';
+import { StudentDialogs, StudentScreen } from '@/components/dashboard/student/shared/StudentScreens';
+import { StudentPortalProvider, useStudentPortal } from '@/components/dashboard/student/shared/StudentPortal';
+import type { StudentState } from '@/data/studentClearances';
+import type { Institution, User } from '@/types';
 
 const NARROW = '(max-width: 1023px)';
 
-export default function StudentWorkspaceCoordinator({ institution, user }: StudentWorkspaceProps) {
-  const [activeSection, setActiveSection] = useState('dashboard');
+function Workspace() {
+  const { user, section, unreadCount, goTo, openDialog } = useStudentPortal();
   // null until the screen width is known
-  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean | null>(null);
-  const [selectedClearanceId, setSelectedClearanceId] = useState<string | null>(null);
-  const [selectedStepId, setSelectedStepId] = useState<string | null>(null);
-  const [uploadModalContext, setUploadModalContext] = useState<UploadContext | null>(null);
-  const [unreadCount, setUnreadCount] = useState(2);
+  const [collapsed, setCollapsed] = useState<boolean | null>(null);
 
   // Below 1024px the sidebar rests as a slim bar and opens over the page.
   useEffect(() => {
     const narrow = window.matchMedia(NARROW);
-    const sync = () => setSidebarCollapsed(narrow.matches);
+    const sync = () => setCollapsed(narrow.matches);
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && narrow.matches) setSidebarCollapsed(true);
+      if (event.key === 'Escape' && narrow.matches) setCollapsed(true);
     };
     sync();
     narrow.addEventListener('change', sync);
@@ -48,140 +33,54 @@ export default function StudentWorkspaceCoordinator({ institution, user }: Stude
     };
   }, []);
 
-  const handleSelectClearance = (clearanceId: string, stepId?: string) => {
-    setSelectedClearanceId(clearanceId);
-    setSelectedStepId(stepId || null);
-    setActiveSection('clearances');
-  };
-
-  const renderContent = () => {
-    switch (activeSection) {
-      case 'clearances':
-        if (selectedClearanceId && selectedStepId) {
-          return (
-            <ClearanceStepDetailContent
-              user={user}
-              clearanceId={selectedClearanceId}
-              stepId={selectedStepId}
-              onBackToClearance={() => setSelectedStepId(null)}
-              onBackToAllClearances={() => {
-                setSelectedStepId(null);
-                setSelectedClearanceId(null);
-              }}
-              onSelectStep={(stepId) => setSelectedStepId(stepId)}
-              onOpenUploadModal={(ctx) => setUploadModalContext(ctx)}
-            />
-          );
-        }
-        if (selectedClearanceId) {
-          return (
-            <ClearanceDetailContent
-              user={user}
-              clearanceId={selectedClearanceId}
-              onBack={() => {
-                setSelectedStepId(null);
-                setSelectedClearanceId(null);
-              }}
-              onSelectStep={(stepId) => setSelectedStepId(stepId)}
-              onOpenUploadModal={(ctx) => setUploadModalContext(ctx)}
-            />
-          );
-        }
-        return (
-          <MyClearancesContent
-            user={user}
-            selectedClearanceId={selectedClearanceId}
-            onSelectClearance={handleSelectClearance}
-            onNavigate={setActiveSection}
-          />
-        );
-      case 'notifications':
-        return (
-          <NotificationsContent
-            user={user}
-            onOpenUploadModal={(ctx) => setUploadModalContext(ctx)}
-            onNavigate={setActiveSection}
-            onUnreadCountChange={setUnreadCount}
-          />
-        );
-      case 'timeline':
-        return (
-          <TimelineContent
-            user={user}
-            onOpenUploadModal={(ctx) => setUploadModalContext(ctx)}
-            onNavigate={setActiveSection}
-          />
-        );
-      case 'vault':
-        return (
-          <DocumentVaultContent
-            user={user}
-            onOpenUploadModal={(ctx) => setUploadModalContext(ctx)}
-            onNavigate={setActiveSection}
-          />
-        );
-      case 'settings':
-        return (
-          <ProfileSettingsContent
-            user={user}
-            institution={institution}
-            onNavigate={setActiveSection}
-          />
-        );
-      case 'dashboard':
-      default:
-        return (
-          <OverviewContent
-            user={user}
-            onNavigate={setActiveSection}
-            onOpenUploadModal={(ctx) => setUploadModalContext(ctx)}
-            onSelectClearance={handleSelectClearance}
-          />
-        );
-    }
+  const closeOverPage = () => {
+    if (window.matchMedia(NARROW).matches) setCollapsed(true);
   };
 
   return (
-    <div className="student-portal flex h-screen max-lg:h-dvh w-full bg-white overflow-hidden">
+    <div className="flex h-dvh w-full overflow-hidden bg-[#F7FBF8]">
+      {collapsed === false && <button type="button" aria-label="Close sidebar" onClick={() => setCollapsed(true)} className="fixed inset-0 z-30 cursor-default bg-black/40 lg:hidden" />}
       <StudentSidebar
         user={user}
-        activeSection={activeSection}
-        onNavigate={(section) => {
-          setSelectedClearanceId(null);
-          setSelectedStepId(null);
-          setActiveSection(section);
-          if (window.matchMedia(NARROW).matches) setSidebarCollapsed(true);
+        activeSection={section}
+        onNavigate={(next) => {
+          goTo(next);
+          closeOverPage();
         }}
-        collapsed={sidebarCollapsed ?? false}
-        className={`h-screen max-lg:h-dvh max-lg:overflow-y-auto max-lg:overflow-x-hidden max-lg:[&>nav]:flex-[1_0_auto] max-lg:[&>nav]:pb-4 ${sidebarCollapsed ? '' : 'max-lg:fixed max-lg:left-0 max-lg:top-0 max-lg:z-40 max-lg:shadow-2xl'} ${sidebarCollapsed === null ? 'max-lg:hidden' : ''}`}
-        onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
+        onContactRegistry={() => {
+          openDialog({ type: 'registry' });
+          closeOverPage();
+        }}
+        onLogOut={() => openDialog({ type: 'signout' })}
+        collapsed={collapsed ?? false}
+        onToggleCollapse={() => setCollapsed((current) => !current)}
         unreadCount={unreadCount}
+        className={`h-dvh max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:z-40 ${collapsed === null ? 'max-lg:invisible' : ''}`}
       />
-      {sidebarCollapsed === false && (
-        <div aria-hidden="true" onClick={() => setSidebarCollapsed(true)} className="fixed inset-0 z-30 bg-black/40 lg:hidden" />
-      )}
-      <div className={`flex-1 flex flex-col min-w-0 ${sidebarCollapsed ? '' : 'max-lg:pl-18'}`}>
-        <HeaderBar
-          institution={institution}
-          onNavigate={(section) => {
-            setSelectedClearanceId(null);
-            setSelectedStepId(null);
-            setActiveSection(section);
-          }}
-          unreadCount={unreadCount}
-        />
-        {renderContent()}
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden max-lg:pl-18">
+        <HeaderBar />
+        <StudentScreen />
       </div>
-
-      {/* Shared Upload Modal */}
-      <UploadDocumentModal
-        isOpen={!!uploadModalContext}
-        context={uploadModalContext}
-        onClose={() => setUploadModalContext(null)}
-        onUploadSuccess={(docName) => {
-          console.log(`Document uploaded successfully: ${docName}`);
-        }}
-      />
+      <StudentDialogs />
+      <SessionTimeout />
     </div>
+  );
+}
+
+interface StudentWorkspaceProps {
+  institution: Institution;
+  user: User;
+  /** Demo mode can open the portal in any of the designed situations. */
+  initialState?: StudentState;
+  sessionEnding?: boolean;
+}
+
+export default function StudentWorkspaceCoordinator({ institution, user, initialState, sessionEnding }: StudentWorkspaceProps) {
+  return (
+    <MotionConfig reducedMotion="user">
+      <StudentPortalProvider institution={institution} user={user} initialState={initialState} initialDialog={sessionEnding ? { type: 'timeout' } : null}>
+        <Workspace />
+      </StudentPortalProvider>
+    </MotionConfig>
   );
 }

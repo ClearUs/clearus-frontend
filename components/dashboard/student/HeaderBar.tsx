@@ -1,178 +1,281 @@
 'use client';
 
-import React, { useState } from 'react';
-import Image from 'next/image';
-import type { Institution } from '@/types';
+import React, { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import UniversityCrest, { hasUniversityCrest } from '@/components/landing/UniversityCrest';
+import { BellDotIcon, BellIcon, HelpButtonIcon, LogoIcon, MoonIcon, SearchIcon, SunIcon } from '@/components/dashboard/staff/shared/StaffIcons';
+import { Icon, type IconName } from '@/components/dashboard/student/shared/StudentIcons';
+import { useStudentPortal } from '@/components/dashboard/student/shared/StudentPortal';
+import { cx, FOCUS, LinkButton } from '@/components/dashboard/student/shared/StudentUI';
+import { documentName } from '@/data/studentVault';
+import type { NotificationItem } from '@/data/studentNotifications';
+import type { ClearanceStatus } from '@/data/studentClearances';
 
-const crestMap: Record<string, string> = {
-  FUTO: '/images/futo-crest.png',
-  UNILAG: '/images/unilag-crest.png',
-  UNN: '/images/unn-crest.png',
-  UI: '/images/ui-crest.png',
-  CU: '/images/cu-crest.png',
-  BU: '/images/bu-crest.png',
+const PANEL = 'absolute z-10 overflow-hidden rounded-2xl border border-[#E2EBE5] bg-white shadow-[0_12px_32px_rgba(8,31,18,0.16)]';
+const PANEL_MOTION = {
+  initial: { opacity: 0, y: -6 },
+  animate: { opacity: 1, y: 0 },
+  exit: { opacity: 0, y: -6 },
+  transition: { duration: 0.16, ease: 'easeOut' as const },
 };
 
-function SearchIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-      <circle cx="7" cy="7" r="5" stroke="#9CA3AF" strokeWidth="1.5" />
-      <path d="M11 11L14 14" stroke="#9CA3AF" strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
-  );
+const STATUS_TEXT: Record<ClearanceStatus, string> = {
+  approved: 'Approved',
+  action_required: 'Action required',
+  ready: 'Ready to start',
+  in_review: 'In review',
+  returned: 'Returned',
+  hold: 'On hold',
+  paused: 'Paused',
+  locked: 'Locked',
+};
+
+const BELL_ICON: Record<NotificationItem['iconType'], { icon: IconName; className: string }> = {
+  clock: { icon: 'alert', className: 'bg-[#DCFCE7] text-[#15803D]' },
+  upload: { icon: 'upload', className: 'bg-[#DCFCE7] text-[#15803D]' },
+  approved: { icon: 'check', className: 'bg-[#16A34A] text-white' },
+  unlocked: { icon: 'unlock', className: 'bg-[#DCFCE7] text-[#15803D]' },
+  returned: { icon: 'alert', className: 'bg-[#FEE4E2] text-[#B42318]' },
+};
+
+interface SearchResult {
+  id: string;
+  icon: IconName;
+  title: string;
+  note: string;
+  open: () => void;
 }
 
-function MoonIcon({ active }: { active?: boolean }) {
-  const color = active ? '#15803D' : '#5F6D64';
-  return (
-    <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-      <path d="M15.5 10.5C14.5 13.5 11.5 15.5 8.5 15C5 14.5 2.5 11.5 3 8C3.3 5.5 5 3.5 7.5 2.5C5.5 5 6 9 9 11C11 12.5 13.5 12 15.5 10.5Z" fill={color} strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
+/** Everything in the portal that matches what was typed, in the three groups of the design. */
+function useSearch(query: string): { label: string; results: SearchResult[] }[] {
+  const { clearances, documents, notifications, openClearance, openDialog, goTo } = useStudentPortal();
+  const term = query.trim().toLowerCase();
+  if (!term) return [];
+  const has = (...texts: string[]) => texts.some((text) => text.toLowerCase().includes(term));
+
+  const needed = clearances.flatMap((clearance) => {
+    const step = clearance.steps.find((item) => item.status === 'pending' || item.status === 'returned');
+    if (!step) return [];
+    const bursary = clearance.id === 'bursary';
+    const title = bursary ? 'Bursary payment receipt' : step.shortTitle;
+    if (!has(title, step.name)) return [];
+    return [{ id: step.id, icon: 'fileText' as const, title, note: `Needed · upload your ${bursary ? 'receipt' : 'document'}`, open: () => openDialog({ type: 'upload', clearanceId: clearance.id, stepId: step.id }) }];
+  });
+
+  return [
+    {
+      label: 'CLEARANCES',
+      results: clearances
+        .filter((item) => has(item.title, item.department, item.officer))
+        .map((item) => ({ id: item.id, icon: 'clock' as const, title: item.title, note: `${STATUS_TEXT[item.status]} · ${item.progressNote}`, open: () => openClearance(item.id) })),
+    },
+    {
+      label: 'DOCUMENTS',
+      results: [
+        ...needed,
+        ...documents
+          .filter((item) => has(documentName(item), item.fileName))
+          .map((item) => ({ id: item.id, icon: 'fileText' as const, title: documentName(item), note: `${item.type} · ${item.size}`, open: () => openDialog({ type: 'preview', document: item }) })),
+      ],
+    },
+    {
+      label: 'NOTIFICATIONS',
+      results: notifications
+        .filter((item) => has(item.title))
+        .map((item) => ({ id: item.id, icon: 'alert' as const, title: item.title, note: item.group === 'TODAY' ? `Today · ${item.time}` : item.time, open: () => goTo('notifications') })),
+    },
+  ].filter((group) => group.results.length > 0);
 }
 
-function SunIcon({ active }: { active?: boolean }) {
-  const color = active ? '#15803D' : '#5F6D64';
-  return (
-    <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-      <circle cx="9" cy="9" r="3.5" fill={color} />
-      <path d="M9 2V3.5M9 14.5V16M16 9H14.5M3.5 9H2M13.95 4.05L12.89 5.11M5.11 12.89L4.05 13.95M13.95 13.95L12.89 12.89M5.11 5.11L4.05 4.05" stroke={color} strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function HelpCircleIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-      <circle cx="10" cy="10" r="8" stroke="#5F6D64" strokeWidth="1.5" />
-      <path d="M7.5 7.5C7.5 6.11929 8.61929 5 10 5C11.3807 5 12.5 6.11929 12.5 7.5C12.5 8.60457 11.7835 9.54012 10.7917 9.86851C10.3452 10.0128 10 10.407 10 10.875V11.5" stroke="#5F6D64" strokeWidth="1.5" strokeLinecap="round" />
-      <circle cx="10" cy="14" r="0.75" fill="#5F6D64" />
-    </svg>
-  );
-}
-
-function BellIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-      <path d="M10 2.5C7.23858 2.5 5 4.73858 5 7.5V10.5L3.5 13.5H16.5L15 10.5V7.5C15 4.73858 12.7614 2.5 10 2.5Z" stroke="#5F6D64" strokeWidth="1.5" strokeLinejoin="round" />
-      <path d="M8 14.5C8 15.6046 8.89543 16.5 10 16.5C11.1046 16.5 12 15.6046 12 14.5" stroke="#5F6D64" strokeWidth="1.5" />
-    </svg>
-  );
-}
-
-function ClearUsLogo() {
-  return (
-    <svg width="36" height="36" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <rect width="40" height="40" rx="10" fill="url(#header_clearus_linear)" />
-      <path d="M29.15 18.1514V23.6514M14.4834 20.4431V23.6514C14.4834 25.2098 16.9584 26.4014 19.9834 26.4014C23.0084 26.4014 25.4834 25.2098 25.4834 23.6514V20.4431M11.3667 17.3264L19.25 13.7514C19.4813 13.6505 19.731 13.5984 19.9834 13.5984C20.2358 13.5984 20.4854 13.6505 20.7167 13.7514L28.6 17.3264C28.755 17.4015 28.8857 17.5187 28.9772 17.6646C29.0686 17.8105 29.1171 17.9792 29.1171 18.1514C29.1171 18.3236 29.0686 18.4924 28.9772 18.6383C28.8857 18.7842 28.755 18.9014 28.6 18.9764L20.7167 22.5514C20.4854 22.6524 20.2358 22.7045 19.9834 22.7045C19.731 22.7045 19.4813 22.6524 19.25 22.5514L11.3667 18.9764C11.2117 18.9014 11.081 18.7842 10.9896 18.6383C10.8981 18.4924 10.8496 18.3236 10.8496 18.1514C10.8496 17.9792 10.8981 17.8105 10.9896 17.6646C11.081 17.5187 11.2117 17.4015 11.3667 17.3264Z" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" stroke="#DCFCE7" />
-      <defs>
-        <linearGradient id="header_clearus_linear" x1="0" y1="0" x2="28.2885" y2="28.2885" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#16A34A" />
-          <stop offset="1" stopColor="#15803D" />
-        </linearGradient>
-      </defs>
-    </svg>
-  );
-}
-
-interface HeaderBarProps {
-  institution: Institution;
-  onNavigate?: (section: string) => void;
-  unreadCount?: number;
-  className?: string;
-}
-
-export default function HeaderBar({ institution, onNavigate, unreadCount = 2, className }: HeaderBarProps) {
+export default function HeaderBar({ className }: { className?: string }) {
+  const { institution, notifications, unreadCount, goTo, openDialog, readNotification, readAllNotifications } = useStudentPortal();
+  const root = useRef<HTMLDivElement>(null);
+  const [query, setQuery] = useState('');
+  const [open, setOpen] = useState<'search' | 'notifications' | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  // Only light screens are designed, so this records the choice.
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
-  const isDemo = institution.code === 'DEMO' || institution.name.toLowerCase().includes('demo');
-  const crestSrc = crestMap[institution.code] ?? crestMap.FUTO;
-  const domain = institution.domain ?? (isDemo ? 'youruniversity.clearus.tech' : `${institution.code.toLowerCase()}.clearus.tech`);
+  const groups = useSearch(query);
+  const total = groups.reduce((sum, group) => sum + group.results.length, 0);
+  const domain = institution.domain ?? `${institution.code.toLowerCase()}.clearus.tech`;
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(null);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(null);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+
+  const follow = (result: SearchResult) => {
+    setOpen(null);
+    setQuery('');
+    result.open();
+  };
 
   return (
-    <header className={`h-16 bg-white border-b border-[#E2EBE5] flex items-center justify-between px-3 sm:px-6 shrink-0 ${className ?? ''}`}>
-      {/* Search */}
-      <div className="relative flex-1 max-w-110 max-lg:in-[.student-portal]:mr-3 max-lg:in-[.student-portal]:min-w-0">
-        <div className="absolute left-3 top-1/2 -translate-y-1/2">
-          <SearchIcon />
-        </div>
-        <input
-          type="text"
-          placeholder="Search clearances or documents"
-          className="w-full h-10 pl-10 pr-4 rounded-lg border border-[#E2EBE5] bg-[#F7FBF8] text-[14px] text-[#13241A] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-1 focus:ring-[#15803D]/30 focus:border-[#15803D]/50 transition-colors"
-          style={{ fontFamily: 'Inter, sans-serif' }}
-        />
-      </div>
+    <div ref={root} className={cx('relative z-20 shrink-0', className)}>
+      <header className="relative z-20 flex h-[75px] items-center justify-between gap-4 border-b-[1.2px] border-[#E2EBE5] bg-[#F7FBF8] pl-5 pr-4 max-sm:gap-2.5 max-sm:px-3 lg:pr-[31px]">
+        <label className="flex h-[46px] w-full min-w-0 max-w-[282px] items-center gap-2.5 rounded-xl border border-[#E2EBE5] bg-white px-4 transition-colors focus-within:border-[#C9D8CE] max-sm:px-3">
+          <SearchIcon className="shrink-0" />
+          <span className="sr-only">Search clearances or documents</span>
+          <input
+            type="search"
+            value={query}
+            placeholder="Search clearances or documents"
+            onFocus={() => setOpen('search')}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setShowAll(false);
+              setOpen('search');
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter' || total === 0) return;
+              if (total === 1 || showAll) follow(groups[0].results[0]);
+              else setShowAll(true);
+            }}
+            className="w-full min-w-0 bg-transparent text-[14px] leading-[22px] text-[#13241A] caret-[#15803D] outline-none placeholder:text-[#8A9A90] [&::-webkit-search-cancel-button]:hidden"
+          />
+        </label>
 
-      {/* Right actions */}
-      <div className="flex items-center gap-1.5 sm:gap-2">
-        {/* Theme toggle group */}
-        <div className="hidden sm:flex items-center bg-white border border-[#E2EBE5] rounded-xl p-1 gap-0.5">
-          <button
-            onClick={() => setTheme('dark')}
-            className={`w-9 h-9 rounded-lg flex items-center cursor-pointer justify-center transition-colors ${theme === 'dark' ? 'bg-[#15803D1A]' : 'hover:bg-white/60'
-              }`}
-          >
-            <MoonIcon active={theme === 'dark'} />
+        <div className="flex shrink-0 items-center gap-[15px] max-sm:gap-2.5">
+          <div role="group" aria-label="Theme" className="hidden h-[46px] items-center gap-[5px] rounded-xl border border-[#E2EBE5] bg-white px-1 md:flex">
+            {([['dark', MoonIcon], ['light', SunIcon]] as const).map(([value, ThemeIcon]) => (
+              <button
+                key={value}
+                type="button"
+                aria-label={value === 'dark' ? 'Dark theme' : 'Light theme'}
+                aria-pressed={theme === value}
+                onClick={() => setTheme(value)}
+                className={cx('cursor-pointer rounded-lg transition-colors', FOCUS, value === 'dark' && theme === 'dark' ? 'bg-[#15803D]/10 text-[#15803D]' : 'text-black')}
+              >
+                <ThemeIcon className={value === 'light' ? '[&_path]:fill-[#15803D]' : undefined} />
+              </button>
+            ))}
+          </div>
+          <button type="button" aria-label="Contact the Registry" onClick={() => openDialog({ type: 'registry' })} className={cx('hidden cursor-pointer rounded-xl transition-opacity hover:opacity-80 md:block', FOCUS)}>
+            <HelpButtonIcon />
           </button>
           <button
-            onClick={() => setTheme('light')}
-            className={`w-9 h-9 rounded-lg flex items-center cursor-pointer justify-center transition-colors ${theme === 'light' ? 'bg-[#15803D1A]  ' : 'hover:bg-white/60'
-              }`}
+            type="button"
+            aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : 'Notifications'}
+            aria-expanded={open === 'notifications'}
+            onClick={() => setOpen(open === 'notifications' ? null : 'notifications')}
+            className={cx('flex h-[46px] w-[46px] cursor-pointer items-center justify-center rounded-xl border border-[#E2EBE5] bg-white transition-colors hover:bg-[#F7FBF8]', FOCUS)}
           >
-            <SunIcon active={theme === 'light'} />
+            {unreadCount ? <BellDotIcon /> : <BellIcon />}
           </button>
-        </div>
-
-        {/* Help */}
-        <button
-          type="button"
-          onClick={() => {
-            window.open('mailto:registry@clearus.tech?subject=Clearance%20Support%20Request', '_blank');
-          }}
-          className="hidden sm:flex w-9 h-9 rounded-xl cursor-pointer border border-[#E2EBE5] bg-white items-center justify-center hover:bg-[#F9FAFB] transition-colors"
-          title="Need help?"
-        >
-          <HelpCircleIcon />
-        </button>
-
-        {/* Notifications */}
-        <button
-          type="button"
-          onClick={() => onNavigate?.('notifications')}
-          className="w-9 h-9 rounded-xl border border-[#E2EBE5] bg-white flex items-center justify-center cursor-pointer hover:bg-[#F9FAFB] transition-colors relative"
-          title="Notifications"
-        >
-          <BellIcon />
-          {unreadCount > 0 && (
-            <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#EF4444]" />
-          )}
-        </button>
-
-        {/* University crest + name */}
-        <div className="flex items-center gap-2 sm:gap-2.5 ml-1 sm:ml-2 pl-2 sm:pl-3 border-l border-[#E2EBE5]">
-          <div className="w-9 h-9 rounded-full overflow-hidden shrink-0 bg-white flex items-center justify-center">
-            {isDemo ? (
-              <ClearUsLogo />
+          <div className="flex items-center gap-2 lg:ml-[10px]">
+            {hasUniversityCrest(institution.code) ? (
+              <UniversityCrest code={institution.code} className="h-[46px] w-[47px] object-contain max-sm:h-9 max-sm:w-9" />
             ) : (
-              <Image
-                src={crestSrc}
-                alt={`${institution.name} crest`}
-                width={36}
-                height={36}
-                className="w-full h-full object-contain"
-              />
+              <LogoIcon />
             )}
-          </div>
-          <div className="flex flex-col max-md:in-[.student-portal]:sr-only">
-            <span className="text-[12px] sm:text-[13px] font-semibold text-[#13241A] leading-tight font-jakarta whitespace-nowrap">
-              {institution.name}
-            </span>
-            <span className="text-[10px] sm:text-[11px] text-[#15803D] leading-tight whitespace-nowrap" style={{ fontFamily: 'Inter, sans-serif' }}>
-              {domain}
-            </span>
+            <div className="hidden flex-col lg:flex">
+              <span className="whitespace-nowrap text-[14px] font-semibold leading-[14px] tracking-[-0.28px] text-[#13241A]">{institution.name}</span>
+              <span className="whitespace-nowrap text-[13px] leading-5 text-[#15803D]">{domain}</span>
+            </div>
           </div>
         </div>
-      </div>
-    </header>
+      </header>
+
+      <AnimatePresence>
+        {open === 'search' && total > 0 && (
+          <motion.div key="results" {...PANEL_MOTION} className={cx(PANEL, 'left-5 top-[72px] w-[min(440px,calc(100vw-112px))] max-sm:left-3 max-sm:w-[calc(100vw-96px)]')}>
+            <div className="max-h-[min(560px,calc(100vh-180px))] overflow-y-auto">
+              {groups.map((group) => (
+                <div key={group.label}>
+                  <p className="bg-[#F7FBF8] px-5 py-2.5 text-[12px] font-semibold leading-4 tracking-[0.72px] text-[#8A9A90]">{group.label}</p>
+                  {(showAll ? group.results : group.results.slice(0, 1)).map((result) => (
+                    <button
+                      key={result.id}
+                      type="button"
+                      onClick={() => follow(result)}
+                      className="flex min-h-[67px] w-full cursor-pointer items-center gap-3 px-5 py-3 text-left outline-none transition-colors hover:bg-[#F7FBF8] focus-visible:bg-[#F0FDF4]"
+                    >
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#F0FDF4] text-[#15803D]">
+                        <Icon name={result.icon} size={18} />
+                      </span>
+                      <span className="flex min-w-0 flex-1 flex-col gap-px">
+                        <span className="truncate text-[14px] font-medium leading-[22px] text-[#13241A]">{result.title}</span>
+                        <span className="truncate text-[13px] leading-5 text-[#5E7165]">{result.note}</span>
+                      </span>
+                      <Icon name="arrow" size={16} className="text-[#8A9A90]" />
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </div>
+            <p className="border-t border-[#E2EBE5] px-5 py-3 text-[13px] leading-5 text-[#5E7165]">
+              {total === 1 || showAll ? 'Press Enter to open the first result' : `Press Enter to see all ${total} results`}
+            </p>
+          </motion.div>
+        )}
+
+        {open === 'search' && query.trim() !== '' && total === 0 && (
+          <motion.p key="none" {...PANEL_MOTION} role="status" className={cx(PANEL, 'left-5 top-[72px] w-[min(440px,calc(100vw-112px))] px-5 py-3 text-[13px] leading-5 text-[#5E7165] max-sm:left-3')}>
+            Nothing matches “{query.trim()}”
+          </motion.p>
+        )}
+
+        {open === 'notifications' && (
+          <motion.section key="notifications" {...PANEL_MOTION} aria-label="Notifications" className={cx(PANEL, 'right-5 top-[76px] w-[min(420px,calc(100vw-96px))] max-sm:right-3')}>
+            <div className="flex items-center justify-between gap-3 border-b border-[#E2EBE5] px-5 py-4">
+              <h2 className="font-jakarta text-[16px] font-bold leading-6 text-[#13241A]">Notifications</h2>
+              {unreadCount > 0 && <LinkButton onClick={readAllNotifications}>Mark all as read</LinkButton>}
+            </div>
+            {notifications.length === 0 && <p className="border-b border-[#E2EBE5] px-5 py-6 text-center text-[13px] leading-5 text-[#5E7165]">You are all caught up</p>}
+            <ul className="max-h-[calc(100vh-200px)] overflow-y-auto">
+              {notifications.slice(0, 4).map((item) => {
+                const { icon, className: tone } = BELL_ICON[item.iconType];
+                return (
+                  <li key={item.id} className="border-b border-[#E2EBE5]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        readNotification(item.id);
+                        setOpen(null);
+                        goTo('notifications');
+                      }}
+                      className={cx('flex w-full cursor-pointer gap-3 px-5 py-3.5 text-left outline-none transition-colors focus-visible:bg-[#DCFCE7]', item.isUnread ? 'bg-[#F0FDF4] hover:bg-[#E6FAEC]' : 'bg-white hover:bg-[#F7FBF8]')}
+                    >
+                      <span className={cx('flex h-9 w-9 shrink-0 items-center justify-center rounded-full', tone)}>
+                        <Icon name={icon} size={16} />
+                      </span>
+                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span className="flex items-center gap-2">
+                          {item.isUnread && <span className="h-2 w-2 shrink-0 rounded-full bg-[#16A34A]"><span className="sr-only">Unread</span></span>}
+                          <span className="min-w-0 flex-1 truncate text-[14px] font-medium leading-[22px] text-[#13241A]">{item.short.title}</span>
+                          <span className="shrink-0 text-[13px] leading-5 text-[#8A9A90]">{item.time.split(' · ')[0]}</span>
+                        </span>
+                        <span className="truncate text-[13px] leading-5 text-[#5E7165]">{item.short.body}</span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="flex h-[50px] items-center justify-center">
+              <LinkButton
+                onClick={() => {
+                  setOpen(null);
+                  goTo('notifications');
+                }}
+              >
+                View all notifications
+              </LinkButton>
+            </div>
+          </motion.section>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }
