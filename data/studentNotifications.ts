@@ -1,3 +1,5 @@
+import type { StudentState } from '@/data/studentClearances';
+
 export interface NotificationItem {
   id: string;
   group: 'TODAY' | 'EARLIER THIS MONTH';
@@ -7,17 +9,15 @@ export interface NotificationItem {
   isUnread: boolean;
   category: 'approvals' | 'receipts' | 'reminders';
   iconType: 'clock' | 'upload' | 'approved' | 'unlocked' | 'returned';
-  action?: {
-    label: string;
-    clearanceTitle: string;
-    stepTitle: string;
-    docDescription?: string;
-  };
+  /** Shorter wording for the panel under the bell. */
+  short: { title: string; body: string };
+  action?: { label: string; clearanceId: string; stepId: string };
 }
 
 export const INITIAL_NOTIFICATIONS: NotificationItem[] = [
   {
     id: 'n1',
+    short: { title: 'Receipts needed: Bursary Clearance', body: 'Upload your receipts before 30 Nov 2026.' },
     group: 'TODAY',
     time: '09:12',
     title: 'Receipts needed: Bursary Clearance',
@@ -25,15 +25,11 @@ export const INITIAL_NOTIFICATIONS: NotificationItem[] = [
     isUnread: true,
     category: 'receipts',
     iconType: 'clock',
-    action: {
-      label: 'Upload receipts',
-      clearanceTitle: 'Bursary Clearance',
-      stepTitle: 'Upload faculty dues receipt',
-      docDescription: 'Payment receipt · PDF, JPG or PNG',
-    },
+    action: { label: 'Upload receipts', clearanceId: 'bursary', stepId: 'faculty-dues' },
   },
   {
     id: 'n2',
+    short: { title: 'Document needed', body: 'Course Completion Form is required.' },
     group: 'TODAY',
     time: '08:30',
     title: 'Document needed: Course Completion Form',
@@ -41,15 +37,11 @@ export const INITIAL_NOTIFICATIONS: NotificationItem[] = [
     isUnread: true,
     category: 'reminders',
     iconType: 'upload',
-    action: {
-      label: 'Upload file',
-      clearanceTitle: 'Student Affairs Clearance',
-      stepTitle: 'Course Completion Form',
-      docDescription: 'Signed course completion sheet · PDF, JPG or PNG',
-    },
+    action: { label: 'Upload file', clearanceId: 'student-affairs', stepId: 'exit-form' },
   },
   {
     id: 'n3',
+    short: { title: 'Department Clearance approved', body: 'Head of Department · Computer Science' },
     group: 'EARLIER THIS MONTH',
     time: '14 Oct · 16:40',
     title: 'Department Clearance approved',
@@ -60,16 +52,18 @@ export const INITIAL_NOTIFICATIONS: NotificationItem[] = [
   },
   {
     id: 'n4',
+    short: { title: 'Bursary Clearance unlocked', body: 'You can now upload your receipts.' },
     group: 'EARLIER THIS MONTH',
     time: '14 Oct · 16:41',
     title: 'Bursary Clearance unlocked',
     body: 'Your Department Clearance is approved, so your Bursary Clearance is now open.',
     isUnread: false,
-    category: 'reminders',
+    category: 'approvals',
     iconType: 'unlocked',
   },
   {
     id: 'n5',
+    short: { title: 'Resubmission requested', body: 'Signature missing on page 2.' },
     group: 'EARLIER THIS MONTH',
     time: '10 Oct · 14:22',
     title: 'Resubmission requested',
@@ -80,6 +74,7 @@ export const INITIAL_NOTIFICATIONS: NotificationItem[] = [
   },
   {
     id: 'n6',
+    short: { title: 'Library Clearance approved', body: 'Librarian Musa · University Library Services' },
     group: 'EARLIER THIS MONTH',
     time: '8 Oct · 10:15',
     title: 'Library Clearance approved',
@@ -90,6 +85,19 @@ export const INITIAL_NOTIFICATIONS: NotificationItem[] = [
   },
 ];
 
-export async function fetchNotificationsSimulation(_userId: string): Promise<NotificationItem[]> {
-  return Promise.resolve(INITIAL_NOTIFICATIONS);
+/** Only what would have reached the student by that point in their clearance. */
+export function notificationsFor(state: StudentState): NotificationItem[] {
+  switch (state) {
+    case 'welcome':
+    case 'in-review':
+    case 'closing':
+    case 'closed':
+      return INITIAL_NOTIFICATIONS;
+    case 'returned':
+      return INITIAL_NOTIFICATIONS.filter((item) => item.id === 'n5' || item.id === 'n6');
+    case 'cleared':
+      return INITIAL_NOTIFICATIONS.filter((item) => !item.isUnread);
+    default:
+      return [];
+  }
 }

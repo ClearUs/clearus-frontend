@@ -1,3 +1,5 @@
+import type { StudentState } from '@/data/studentClearances';
+
 export interface TimelineEvent {
   id: string;
   dateGroup: string; // e.g. 'TODAY · 20 OCT 2026'
@@ -86,6 +88,42 @@ export const INITIAL_TIMELINE_EVENTS: TimelineEvent[] = [
   },
 ];
 
-export async function fetchTimelineEventsSimulation(_userId: string): Promise<TimelineEvent[]> {
-  return Promise.resolve(INITIAL_TIMELINE_EVENTS);
+const FINAL_APPROVALS: TimelineEvent[] = [
+  {
+    id: '9',
+    dateGroup: '22 OCT 2026',
+    time: '09:35',
+    title: 'Student Affairs Clearance approved',
+    badge: { text: 'Approved', variant: 'approved' },
+    description: 'Exit form and photograph confirmed.',
+    meta: 'Dean of Student Affairs · Student Affairs Division',
+    category: 'approvals',
+  },
+  {
+    id: '8',
+    dateGroup: '21 OCT 2026',
+    time: '11:20',
+    title: 'Bursary Clearance approved',
+    badge: { text: 'Approved', variant: 'approved' },
+    description: 'Both receipts confirmed.',
+    meta: 'Senior Bursar · Bursary & Student Accounts',
+    category: 'approvals',
+  },
+];
+
+/** Only what would have happened by that point in the student's clearance. */
+export function timelineFor(state: StudentState): TimelineEvent[] {
+  switch (state) {
+    case 'welcome':
+    case 'in-review':
+    case 'closing':
+    case 'closed':
+      return INITIAL_TIMELINE_EVENTS;
+    case 'returned':
+      return INITIAL_TIMELINE_EVENTS.slice(3);
+    case 'cleared':
+      return [...FINAL_APPROVALS, ...INITIAL_TIMELINE_EVENTS.slice(1)];
+    default:
+      return [];
+  }
 }
