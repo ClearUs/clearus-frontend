@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
-import { ChevronDown, Check, Search, GraduationCap } from 'lucide-react';
+import { Icon } from '@/components/dashboard/student/shared/StudentIcons';
 
 export interface SelectOption {
   value: string;
@@ -14,6 +14,8 @@ export interface OptionGroup {
 }
 
 interface CustomSelectProps {
+  id?: string;
+  invalid?: boolean;
   options?: SelectOption[];
   groups?: OptionGroup[];
   value: string;
@@ -26,6 +28,8 @@ interface CustomSelectProps {
 }
 
 export default function CustomSelect({
+  id,
+  invalid = false,
   options,
   groups,
   value,
@@ -191,26 +195,21 @@ export default function CustomSelect({
         type="button"
         disabled={disabled}
         onClick={toggleDropdown}
-        className={`w-full px-4 py-3 bg-white border rounded-xl text-sm flex items-center justify-between text-left transition-all cursor-pointer ${
-          isOpen
-            ? 'border-green-600 ring-2 ring-green-600/10'
-            : 'border-gray-200 hover:border-gray-300'
-        } ${disabled ? 'opacity-50 cursor-not-allowed bg-gray-50' : ''}`}
+        id={id}
+        className={`flex h-14 w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl bg-white text-left text-[16px] leading-6 outline-none transition-colors ${
+          invalid ? 'border-2 border-[#B42318] px-[15px]' : isOpen ? 'border-2 border-[#16A34A] px-[15px]' : 'border border-[#C9D8CE] px-4 hover:border-[#16A34A] focus-visible:border-2 focus-visible:border-[#16A34A] focus-visible:px-[15px]'
+        } ${disabled ? 'cursor-not-allowed bg-[#F7FBF8]' : ''}`}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
       >
         <span
           className={`truncate block ${
-            selectedOption ? 'text-gray-900 font-medium' : 'text-gray-400'
+            selectedOption ? 'text-[#13241A]' : 'text-[#8A9A90]'
           }`}
         >
           {selectedOption ? selectedOption.label : placeholder}
         </span>
-        <ChevronDown
-          className={`w-4 h-4 text-gray-400 shrink-0 ml-2 transition-transform duration-200 ${
-            isOpen ? 'rotate-180 text-green-600' : ''
-          }`}
-        />
+        <Icon name="chevron" size={18} className={`text-[#8A9A90] transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
       </button>
 
       {isOpen && (
@@ -222,16 +221,16 @@ export default function CustomSelect({
         >
           {/* Search bar inside dropdown */}
           {isSearchEnabled && (
-            <div className="p-1 pb-2 sticky top-0 bg-white z-10 border-b border-gray-100 mb-1">
+            <div className="p-1 pb-2 sticky top-0 bg-white z-10 border-b border-[#E2EBE5] mb-1">
               <div className="relative">
-                <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                <Icon name="search" size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8A9A90]" />
                 <input
                   ref={searchInputRef}
                   type="text"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   placeholder="Search..."
-                  className="w-full pl-8 pr-3 py-1.5 text-xs bg-gray-50 border border-gray-200 rounded-lg text-gray-800 placeholder-gray-400 focus:outline-none focus:border-green-600 focus:bg-white transition-colors"
+                  className="w-full rounded-lg border border-[#E2EBE5] bg-[#F7FBF8] py-2 pl-9 pr-3 text-[14px] leading-5 text-[#13241A] outline-none transition-colors placeholder:text-[#8A9A90] focus:border-[#16A34A] focus:bg-white"
                   onClick={(e) => e.stopPropagation()}
                 />
               </div>
@@ -239,7 +238,7 @@ export default function CustomSelect({
           )}
 
           {!hasItems ? (
-            <div className="px-3.5 py-4 text-xs text-gray-400 text-center">
+            <div className="px-3.5 py-4 text-xs text-[#5E7165] text-center">
               {searchTerm ? 'No matching results found' : 'No options available'}
             </div>
           ) : groups ? (
@@ -249,11 +248,11 @@ export default function CustomSelect({
               return (
                 <div
                   key={group.groupName || groupIdx}
-                  className={groupIdx > 0 ? 'mt-2.5 pt-2 border-t border-gray-100' : ''}
+                  className={groupIdx > 0 ? 'mt-2.5 pt-2 border-t border-[#E2EBE5]' : ''}
                 >
                   {/* Faculty / School Category Header (Non-selectable) */}
-                  <div className="px-3 py-1.5 text-[11px] font-bold text-gray-500 uppercase tracking-wider select-none flex items-center gap-1.5">
-                    <GraduationCap className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                  <div className="px-3 py-1.5 text-[12px] font-semibold text-[#5E7165] select-none flex items-center gap-1.5">
+                    <Icon name="cap" size={14} className="text-[#8A9A90]" />
                     <span className="truncate">{group.groupName}</span>
                   </div>
 
@@ -269,13 +268,13 @@ export default function CustomSelect({
                           className={`w-full pl-7 pr-3.5 py-2 text-sm rounded-xl text-left cursor-pointer transition-colors flex items-center justify-between ${
                             isSelected
                               ? 'bg-[#F0FDF4] text-[#15803D] font-semibold'
-                              : 'text-gray-700 hover:bg-[#F0FDF4] hover:text-[#15803D]'
+                              : 'text-[#33463A] hover:bg-[#F0FDF4] hover:text-[#15803D]'
                           }`}
                           role="option"
                           aria-selected={isSelected}
                         >
                           <span className="truncate">{opt.label}</span>
-                          {isSelected && <Check className="w-4 h-4 text-green-600 shrink-0 ml-2" />}
+                          {isSelected && <Icon name="check" size={14} className="ml-2 text-[#16A34A]" />}
                         </button>
                       );
                     })}
@@ -296,13 +295,13 @@ export default function CustomSelect({
                     className={`w-full px-3.5 py-2.5 text-sm rounded-xl text-left cursor-pointer transition-colors flex items-center justify-between ${
                       isSelected
                         ? 'bg-[#F0FDF4] text-[#15803D] font-semibold'
-                        : 'text-gray-700 hover:bg-[#F0FDF4] hover:text-[#15803D]'
+                        : 'text-[#33463A] hover:bg-[#F0FDF4] hover:text-[#15803D]'
                     }`}
                     role="option"
                     aria-selected={isSelected}
                   >
                     <span className="truncate">{opt.label}</span>
-                    {isSelected && <Check className="w-4 h-4 text-green-600 shrink-0 ml-2" />}
+                    {isSelected && <Icon name="check" size={14} className="ml-2 text-[#16A34A]" />}
                   </button>
                 );
               })}

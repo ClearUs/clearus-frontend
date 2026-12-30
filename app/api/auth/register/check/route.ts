@@ -1,4 +1,9 @@
 import { getInstitutionByCode } from '@/data/institution';
+import { TEMPORARY_PRESENTATION_DEMO_MODE } from '@/lib/mode';
+
+/** The sample student from the design. Any other matric number has no record until the API can look it up. */
+const SAMPLE_MATRIC = '2021/104928';
+const SAMPLE_STUDENT = { full_name: 'Chinedu Okonkwo', department: 'Computer Science', level: '500 Level' };
 
 export async function POST(request: Request) {
   let identifier: string;
@@ -45,7 +50,7 @@ export async function POST(request: Request) {
     }
   }
 
-  // Placeholder validation: simulate error states for testing via DevAuthNav
+  // Placeholder validation: simulate error states for testing
   // Prefix identifier with "err:" to trigger error states in dev
   if (identifier.startsWith('err:')) {
     const errCode = identifier.replace('err:', '');
@@ -59,6 +64,12 @@ export async function POST(request: Request) {
     if (err) {
       return Response.json(err, { status: 400 });
     }
+  }
+
+  if (TEMPORARY_PRESENTATION_DEMO_MODE && method === 'matric') {
+    const matric = identifier.trim();
+    if (matric === SAMPLE_MATRIC) return Response.json({ valid: true, student: SAMPLE_STUDENT });
+    if (SAMPLE_MATRIC.startsWith(matric)) return Response.json({ code: 'matric_not_found', detail: 'Matric number not found.' }, { status: 400 });
   }
 
   return Response.json({ valid: true });
