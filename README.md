@@ -10,38 +10,68 @@ This repository is the web frontend: the public site, sign in, the student and s
 
 ## Showcase
 
-All screens use sample data.
+200 screens and states, all with sample data. Open a section to see every screen in it.
 
 ### Public pages
 
-![Landing page, school directory and request a school](showcase/clearus-02-public-pages.jpg)
+![Landing page, school directory, request a school and select university](showcase/clearus-02-public-pages.jpg)
 
-### Clearance builder
+### Students
 
-![Creating, editing and publishing clearances](showcase/clearus-05-clearance-builder.jpg)
+<details>
+<summary><strong>Sign in and registration · 29 screens</strong></summary>
+
+![Student sign in, registration by school email or matric number, password reset and invite](showcase/clearus-03-student-sign-in.jpg)
+
+</details>
+
+<details>
+<summary><strong>Student portal · 53 screens</strong></summary>
+
+![Student dashboard, clearances, certificate, document vault, timeline, notifications, profile and every state](showcase/clearus-04-student-portal.jpg)
+
+</details>
+
+### Staff
+
+<details>
+<summary><strong>Sign in · 16 screens</strong></summary>
+
+![Staff sign in, two-step code, password reset and invite](showcase/clearus-05-staff-sign-in.jpg)
+
+</details>
+
+<details>
+<summary><strong>Officer workspace · 26 screens</strong></summary>
+
+![Officer dashboard, clearance queue and submission review](showcase/clearus-06-staff-officer.jpg)
+
+</details>
+
+<details>
+<summary><strong>Registry admin workspace · 35 screens</strong></summary>
+
+![Admin dashboard, units, students and audit log](showcase/clearus-07-staff-admin.jpg)
+
+</details>
+
+<details>
+<summary><strong>Clearance builder · 14 screens</strong></summary>
+
+![Creating, editing and publishing clearances](showcase/clearus-08-clearance-builder.jpg)
+
+</details>
 
 ### System screens
 
-![Session expired, no access, not found, server error and unregistered school](showcase/clearus-06-system-screens.jpg)
+![Session expired, no access, not found, server error, unregistered school and expired invite](showcase/clearus-09-system-screens.jpg)
+
+### Emails
 
 <details>
-<summary><strong>Officer workspace</strong></summary>
+<summary><strong>Email templates · 10 screens</strong></summary>
 
-![Officer dashboard, clearance queue and submission review](showcase/clearus-03-staff-officer.jpg)
-
-</details>
-
-<details>
-<summary><strong>Registry admin workspace</strong></summary>
-
-![Admin dashboard, units, students and audit log](showcase/clearus-04-staff-admin.jpg)
-
-</details>
-
-<details>
-<summary><strong>Emails</strong></summary>
-
-![Email templates on desktop and mobile](showcase/clearus-07-emails.jpg)
+![Email templates on desktop and mobile](showcase/clearus-10-emails.jpg)
 
 </details>
 
@@ -61,6 +91,7 @@ Open [localhost:3000](http://localhost:3000). No settings are needed to look aro
 | Landing page | `/` |
 | School directory | `/directory` |
 | Request a school | `/request-school` |
+| Select university | `/auth` |
 | Student sign in | `/auth/DEMO` |
 | Student registration | `/auth/DEMO/register` |
 | Staff sign in | `/auth/DEMO/staff` |
@@ -71,7 +102,17 @@ Open [localhost:3000](http://localhost:3000). No settings are needed to look aro
 | Staff invite | `/staff/DEMO/set-password` |
 | Student invite | `/student/DEMO/set-password` |
 
-Other school codes work too, such as `FUTO` or `UNILAG`. Add `?state=loading`, `error`, `empty`, `401`, `403` or `500` to a staff address to see that state.
+Other school codes work too, such as `FUTO` or `UNILAG`. To register as the sample student, use matric number `2021/104928` and any code except `000000`.
+
+Add `?state=` to an address to open a state directly. These work in demo mode:
+
+| Address | States |
+| --- | --- |
+| `/student/DEMO` | `not-started`, `in-review`, `returned`, `hold`, `cleared`, `not-open`, `closing`, `closed`, `loading`, `offline`, `timeout` |
+| `/staff/DEMO` | `loading`, `error`, `empty`, `401`, `403`, `500` |
+| `/auth/DEMO`, `/auth/DEMO/staff` | `wrong`, `locked`, `code`, `code-wrong`, `code-expired`, `sent` |
+| `/auth/DEMO/register` | `complete`, `email-taken`, `matric-taken` |
+| Either invite | `expired` |
 
 ### Environment variables
 
@@ -133,6 +174,9 @@ Every school has its own subdomain. [`proxy.ts`](proxy.ts) turns the subdomain i
 | Visitor opens | App shows |
 | --- | --- |
 | `futo.clearus.tech` | `/auth/futo` |
+| `futo.clearus.tech/auth/staff` | `/auth/futo/staff` |
+| `futo.clearus.tech/auth/register` | `/auth/futo/register` |
+| `futo.clearus.tech/set-password` | `/student/futo/set-password` |
 | `futo.clearus.tech/student` | `/student/futo` |
 | `futo.clearus.tech/staff` | `/staff/futo` |
 | `clearus.tech/student/futo` | Redirects to `futo.clearus.tech/student` |
@@ -147,7 +191,7 @@ sequenceDiagram
     participant App as Next.js app
     participant API as School API
 
-    User->>App: Email and password
+    User->>App: Email or matric number, and password
     App->>API: Log in
     API-->>User: Verification code by email
     User->>App: Verification code
@@ -162,6 +206,20 @@ sequenceDiagram
 - **Access:** [`requireRole()`](lib/session.ts) runs on the server before a dashboard is shown. With demo mode off, visitors without a session go to sign in, or see "session expired" if they were signed in before.
 - **Refresh:** when a request returns 401, [`clientFetch`](lib/api/client-fetch.ts) refreshes the token once and tries again.
 - **Permissions:** roles are read from cookies, which only decide which screens to show. The API must check permissions on every request.
+
+Students sign in at `/auth/[code]` and staff at `/auth/[code]/staff`. Both use the same steps and components.
+
+### Getting an account
+
+```mermaid
+flowchart LR
+    Email["School email"] --> Code["Emailed code"] --> Details["Details"] --> Pass["Password"] --> Ready(["Account ready"])
+    Matric["Matric number"] --> Record["School record"] --> Pass2["Password"] --> Code2["Emailed code"] --> Ready
+    Invite["Invite link"] --> Pass3["Password"] --> Code3["Emailed code"] --> Dash(["Dashboard"])
+```
+
+- **Registration:** students choose school email or matric number.
+- **Invites:** staff and students added by the school set a password from the link in their email.
 
 ### How a page is built
 
@@ -186,8 +244,9 @@ app/              Routes, API routes and error screens
   (dashboard)/    Student and staff dashboards
   api/auth/       Sign in, registration and sessions
   api/proxy/      Passes requests to the school's API
-  auth/           School sign in and registration
+  auth/           Select university, sign in, registration, password reset
 components/
+  auth/           Sign in and registration steps
   dashboard/      Student, officer and admin sections
   shared/         Headers, footers and form controls
   system/         401, 403, 404 and 500 screens
@@ -207,6 +266,8 @@ proxy.ts          School subdomain routing
 | Area | Status |
 | --- | --- |
 | Sign in, verification code, sessions | API calls in place |
+| Registration by school email | Needs an API call that sends a code before the account exists |
+| Registration by matric number | Needs a student lookup in the API. Only the sample student has a record |
 | Student profile, password change, document upload | API calls in place, with demo fallbacks |
 | Student clearances, timeline and notifications | Sample data |
 | Officer and admin workspaces, clearance builder | Sample data; changes are not saved |
