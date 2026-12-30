@@ -65,7 +65,7 @@ const FULL_NAV = (['dashboard', 'queue', 'builder', 'units', 'students', 'audit'
 const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#16A34A]';
 
 /** Soft green light behind the help card, drawn from the shapes in the design. */
-function HelpCardGlow() {
+export function HelpCardGlow() {
   return (
     <svg aria-hidden="true" className="absolute inset-0 h-full w-full" viewBox="0 0 245 158" preserveAspectRatio="none">
       <defs>
