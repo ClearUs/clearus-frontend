@@ -69,6 +69,7 @@ Open [localhost:3000](http://localhost:3000). No settings are needed to look aro
 | Department officer | `/staff/DEMO?as=department` |
 | Registry admin | `/staff/DEMO?as=admin` |
 | Staff invite | `/staff/DEMO/set-password` |
+| Student invite | `/student/DEMO/set-password` |
 
 Other school codes work too, such as `FUTO` or `UNILAG`. Add `?state=loading`, `error`, `empty`, `401`, `403` or `500` to a staff address to see that state.
 
@@ -209,7 +210,7 @@ proxy.ts          School subdomain routing
 | Student profile, password change, document upload | API calls in place, with demo fallbacks |
 | Student clearances, timeline and notifications | Sample data |
 | Officer and admin workspaces, clearance builder | Sample data; changes are not saved |
-| Staff invites | Waiting for the API. Connect in [`lib/staffInvite.ts`](lib/staffInvite.ts) |
+| Staff and student invites | Waiting for the API. Connect in [`lib/invites.ts`](lib/invites.ts) |
 | Password reset by emailed link | Waiting for the API. Connect in [`lib/passwordReset.ts`](lib/passwordReset.ts) |
 | School directory | Waiting for the API. Empty in production. Connect in [`lib/schools.ts`](lib/schools.ts) |
 | Emails | Templates ready for the backend. See [`emails/README.md`](emails/README.md) |
