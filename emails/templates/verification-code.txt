@@ -1,0 +1,19 @@
+Your verification code: {{ code }}
+
+Hi {{ first_name }}, enter this code to finish signing in to ClearUs at {{ school_name }}.
+
+This code expires in {{ expires_in }}. Never share it with anyone, including ClearUs staff.
+
+Sign-in request
+Time: {{ request_time }}
+Device: {{ request_device }}
+Location: {{ request_location }}
+
+Did not try to sign in? Ignore this email and reset your password right away: {{ reset_password_url }}
+
+--
+You are receiving this email because you have a ClearUs account at {{ school_name }}.
+Privacy: https://clearus.tech/privacy
+Terms: https://clearus.tech/terms
+Contact support: support@clearus.tech
+© 2026 ClearUs Digital Infrastructure Limited

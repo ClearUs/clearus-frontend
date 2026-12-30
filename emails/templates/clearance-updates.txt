@@ -1,0 +1,18 @@
+{{ update_count }} {% if update_count == 1 %}update{% else %}updates{% endif %} on your Clearances
+
+Hi {{ first_name }}, here is what changed since your last visit.
+{% for update in updates %}
+- {{ update.clearance }} Clearance: {{ update.text }}{% endfor %}
+{% if new_deadline %}
+Your school has extended the clearance deadline to {{ new_deadline }}.
+{% endif %}
+Open dashboard: {{ dashboard_url }}
+
+You get these emails because Email updates is turned on. You can change this any time in your Notification settings.
+
+--
+You are receiving this email because you have a ClearUs account at {{ school_name }}.
+Privacy: https://clearus.tech/privacy
+Terms: https://clearus.tech/terms
+Contact support: support@clearus.tech
+© 2026 ClearUs Digital Infrastructure Limited

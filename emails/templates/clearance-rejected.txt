@@ -1,0 +1,20 @@
+Your {{ clearance }} Clearance was rejected
+
+{{ reviewer_name }} reviewed your submission and could not approve it yet. Fix the issue below and upload again. Your other Clearances are not affected.
+
+Reason for rejection: {{ reason }}
+
+Reference: {{ reference }}
+Step: {{ step }}
+Status: Returned
+Reviewed by: {{ reviewer_name }}, {{ reviewer_role }}
+Rejected on: {{ rejected_at }}
+
+Fix and re-upload: {{ fix_url }}
+
+--
+You are receiving this email because you have a ClearUs account at {{ school_name }}.
+Privacy: https://clearus.tech/privacy
+Terms: https://clearus.tech/terms
+Contact support: support@clearus.tech
+© 2026 ClearUs Digital Infrastructure Limited

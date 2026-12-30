@@ -1,0 +1,19 @@
+{{ clearance }} Clearance approved
+
+Good news, {{ first_name }}. {{ reviewer_name }} has approved your {{ clearance }} Clearance. Your certificate is ready to view and download.
+
+Reference: {{ reference }}
+Status: Approved
+Reviewed by: {{ reviewer_name }}, {{ reviewer_role }}
+Approved on: {{ approved_at }}
+
+{{ approved_count }} of {{ total_count }} Clearances approved.{% if next_clearance %} Your {{ next_clearance }} Clearance is next.{% endif %}
+
+View certificate: {{ certificate_url }}
+
+--
+You are receiving this email because you have a ClearUs account at {{ school_name }}.
+Privacy: https://clearus.tech/privacy
+Terms: https://clearus.tech/terms
+Contact support: support@clearus.tech
+© 2026 ClearUs Digital Infrastructure Limited
