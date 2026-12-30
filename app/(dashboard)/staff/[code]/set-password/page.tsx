@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getInstitutionByCode } from '@/data/institution';
-import { getStaffInvite } from '@/lib/staffInvite';
-import StaffInviteView from '@/views/auth/staff-invite';
+import { getInvite } from '@/lib/invites';
+import InviteView from '@/views/auth/invite';
 
 // The link carries a private token: keep it out of search results and referrers.
 export const metadata: Metadata = {
@@ -23,7 +23,7 @@ export default async function SetPasswordPage({ params, searchParams }: SetPassw
 
   const { token, state } = await searchParams;
   const value = typeof token === 'string' ? token : '';
-  const invite = await getStaffInvite(institution, value, typeof state === 'string' ? state : undefined);
+  const invite = await getInvite(institution, 'staff', value, typeof state === 'string' ? state : undefined);
 
-  return <StaffInviteView institution={institution} token={value} invite={invite} />;
+  return <InviteView audience="staff" institution={institution} token={value} invite={invite} />;
 }

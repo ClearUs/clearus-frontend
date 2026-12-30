@@ -9,24 +9,19 @@ import { Field } from '@/components/dashboard/staff/shared/StaffForm';
 import PlainHeader, { headerLink } from '@/components/shared/PlainHeader';
 import TwoFactorView from '@/components/auth/TwoFactorView';
 import { PASSWORD_RULES, isStrongPassword } from '@/lib/password';
-import type { StaffInvite } from '@/lib/staffInvite';
+import type { Audience } from '@/lib/authPaths';
+import type { Invite } from '@/lib/invites';
+import { postJson as post } from '@/lib/postJson';
 import type { Institution } from '@/types';
 
-interface StaffInviteViewProps {
+interface InviteViewProps {
+  audience: Audience;
   institution: Institution;
   token: string;
-  invite: StaffInvite;
+  invite: Invite;
 }
 
-const NETWORK_ERROR = 'Network error. Please try again.';
-
-async function post(url: string, body: Record<string, unknown>) {
-  const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
-  const data = response ? await response.json().catch(() => ({})) : { detail: NETWORK_ERROR };
-  return { ok: Boolean(response?.ok), data: data as { detail?: string; simulated?: boolean } };
-}
-
-export default function StaffInviteView({ institution, token, invite }: StaffInviteViewProps) {
+export default function InviteView({ audience, institution, token, invite }: InviteViewProps) {
   // Set once the password is saved: next comes the emailed code.
   const [saved, setSaved] = useState<{ password: string; simulated: boolean } | null>(null);
 
@@ -34,14 +29,14 @@ export default function StaffInviteView({ institution, token, invite }: StaffInv
     <MotionConfig reducedMotion="user">
       <div className="flex min-h-screen flex-col bg-[#F7FBF8] font-sans text-[#13241A]">
         <PlainHeader className="px-5 sm:px-20">
-          <a href="mailto:support@clearus.tech?subject=Staff%20account%20help" className={headerLink}>
+          <a href="mailto:support@clearus.tech?subject=Account%20help" className={headerLink}>
             Help
           </a>
         </PlainHeader>
 
         {/* The design sits the card 50px below the middle of the page. */}
         <main className={`flex flex-1 flex-col items-center justify-center px-4 py-8 ${saved ? '' : 'sm:pt-[132px]'}`}>
-          {saved ? <VerifyStep institution={institution} email={invite.email ?? ''} {...saved} /> : invite.status === 'expired' ? <ExpiredCard institution={institution} token={token} email={invite.email} /> : <PasswordCard institution={institution} token={token} invite={invite} onSaved={setSaved} />}
+          {saved ? <VerifyStep audience={audience} institution={institution} email={invite.email ?? ''} {...saved} /> : invite.status === 'expired' ? <ExpiredCard audience={audience} institution={institution} token={token} email={invite.email} /> : <PasswordCard audience={audience} institution={institution} token={token} invite={invite} onSaved={setSaved} />}
         </main>
       </div>
     </MotionConfig>
@@ -63,7 +58,7 @@ function InviteCard({ centered, children }: { centered?: boolean; children: Reac
 
 /* ─── Set your password ─── */
 
-function PasswordCard({ institution, token, invite, onSaved }: StaffInviteViewProps & { onSaved: (saved: { password: string; simulated: boolean }) => void }) {
+function PasswordCard({ audience, institution, token, invite, onSaved }: InviteViewProps & { onSaved: (saved: { password: string; simulated: boolean }) => void }) {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [tried, setTried] = useState(false);
@@ -81,7 +76,7 @@ function PasswordCard({ institution, token, invite, onSaved }: StaffInviteViewPr
     if (!isStrongPassword(password) || confirm !== password) return;
     setBusy(true);
     setFailure('');
-    const { ok, data } = await post('/api/auth/staff-invite', { institution: institution.code, token, password });
+    const { ok, data } = await post('/api/auth/invite', { audience, institution: institution.code, token, password });
     // Signing in with the new password is what sends the code.
     if (ok && !data.simulated) await post('/api/auth/login', { email: invite.email, password });
     setBusy(false);
@@ -92,10 +87,10 @@ function PasswordCard({ institution, token, invite, onSaved }: StaffInviteViewPr
   return (
     <InviteCard>
       <form onSubmit={submit} noValidate className="contents">
-        <Chip>{institution.shortName || institution.code} · Staff account</Chip>
+        <Chip>{institution.shortName || institution.code} · {audience === 'staff' ? 'Staff' : 'Student'} account</Chip>
         <h1 className="font-jakarta text-[30px] font-extrabold leading-9 tracking-[-0.3px]">Set your password</h1>
         <p className="text-[15px] leading-[22px] text-[#5E7165]">
-          Welcome, {invite.name}. You’ve been added as a reviewing officer for {invite.unit}. Choose a password to finish setting up your account.
+          Welcome, {invite.name}. {audience === 'staff' ? `You’ve been added as a reviewing officer for ${invite.unit}. Choose a password to finish setting up your account.` : 'Your school admin has created your ClearUs account. Choose a password to start your graduation clearance.'}
         </p>
         {/* Lets password managers save the login under the right account. */}
         <input type="text" name="username" autoComplete="username" value={invite.email ?? ''} readOnly hidden />
@@ -139,7 +134,7 @@ function Failure({ children }: { children: string }) {
 
 /* ─── Link expired ─── */
 
-function ExpiredCard({ institution, token, email }: { institution: Institution; token: string; email?: string }) {
+function ExpiredCard({ audience, institution, token, email }: { audience: Audience; institution: Institution; token: string; email?: string }) {
   const [state, setState] = useState<'idle' | 'busy' | 'sent'>('idle');
   const [failure, setFailure] = useState('');
   const address = email ?? 'your school address';
@@ -148,7 +143,7 @@ function ExpiredCard({ institution, token, email }: { institution: Institution; 
     if (state !== 'idle') return;
     setState('busy');
     setFailure('');
-    const { ok, data } = await post('/api/auth/staff-invite', { institution: institution.code, token, action: 'resend' });
+    const { ok, data } = await post('/api/auth/invite', { audience, institution: institution.code, token, action: 'resend' });
     setState(ok ? 'sent' : 'idle');
     if (!ok) setFailure(data.detail || 'We couldn’t send a new link. Please try again.');
   };
@@ -166,14 +161,14 @@ function ExpiredCard({ institution, token, email }: { institution: Institution; 
       <Button className="w-full" disabled={state === 'sent'} aria-disabled={state !== 'idle'} onClick={resend}>
         {state === 'sent' ? 'New link sent' : state === 'busy' ? 'Sending…' : 'Email me a new link'}
       </Button>
-      <p className="text-[13px] leading-4 text-[#5E7165]">Still stuck? Ask your Registry admin.</p>
+      <p className="text-[13px] leading-4 text-[#5E7165]">Still stuck? Ask your {audience === 'staff' ? 'Registry admin' : 'Registry'}.</p>
     </InviteCard>
   );
 }
 
-/* ─── Emailed code: the same step staff see when they sign in ─── */
+/* ─── Emailed code: the same step as in sign-in ─── */
 
-function VerifyStep({ institution, email, password, simulated }: { institution: Institution; email: string; password: string; simulated: boolean }) {
+function VerifyStep({ audience, institution, email, password, simulated }: { audience: Audience; institution: Institution; email: string; password: string; simulated: boolean }) {
   const router = useRouter();
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -188,8 +183,8 @@ function VerifyStep({ institution, email, password, simulated }: { institution: 
     if (!ok) {
       setLoading(false);
       setError(data.detail || 'That code is incorrect.');
-    } else if (appDomain && !simulated) window.location.href = `https://${code}.${appDomain}/staff`;
-    else router.push(`/staff/${institution.code}`);
+    } else if (appDomain && !simulated) window.location.href = `https://${code}.${appDomain}/${audience}`;
+    else router.push(`/${audience}/${institution.code}`);
   };
 
   const resend = async () => {
