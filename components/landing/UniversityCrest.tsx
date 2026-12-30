@@ -11,6 +11,9 @@ const crestMap: Record<string, string> = {
   BU: '/images/bu-crest.png'
 };
 
+/** Lets callers fall back to the ClearUs logo for schools without a crest. */
+export const hasUniversityCrest = (code: string) => code?.toUpperCase() in crestMap;
+
 export default function UniversityCrest({
   code,
   className,
