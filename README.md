@@ -61,7 +61,9 @@ Open [localhost:3000](http://localhost:3000). No settings are needed to look aro
 | Landing page | `/` |
 | School directory | `/directory` |
 | Request a school | `/request-school` |
-| School sign in | `/auth/DEMO` |
+| Student sign in | `/auth/DEMO` |
+| Student registration | `/auth/DEMO/register` |
+| Staff sign in | `/auth/DEMO/staff` |
 | Student dashboard | `/student/DEMO` |
 | Bursary officer | `/staff/DEMO` |
 | Department officer | `/staff/DEMO?as=department` |
@@ -203,11 +205,12 @@ proxy.ts          School subdomain routing
 
 | Area | Status |
 | --- | --- |
-| Sign in, verification code, password reset, sessions | API calls in place |
+| Sign in, verification code, sessions | API calls in place |
 | Student profile, password change, document upload | API calls in place, with demo fallbacks |
 | Student clearances, timeline and notifications | Sample data |
 | Officer and admin workspaces, clearance builder | Sample data; changes are not saved |
 | Staff invites | Waiting for the API. Connect in [`lib/staffInvite.ts`](lib/staffInvite.ts) |
+| Password reset by emailed link | Waiting for the API. Connect in [`lib/passwordReset.ts`](lib/passwordReset.ts) |
 | School directory | Waiting for the API. Empty in production. Connect in [`lib/schools.ts`](lib/schools.ts) |
 | Emails | Templates ready for the backend. See [`emails/README.md`](emails/README.md) |
 
