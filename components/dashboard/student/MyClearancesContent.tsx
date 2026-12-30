@@ -1,329 +1,114 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
-import type { User } from '@/types';
-import { STUDENT_CLEARANCES, type ClearanceItem } from '@/data/studentClearances';
+import React, { useState } from 'react';
+import { ClearanceHeader } from '@/components/dashboard/student/shared/ClearanceParts';
+import { Icon } from '@/components/dashboard/student/shared/StudentIcons';
+import { useStudentPortal } from '@/components/dashboard/student/shared/StudentPortal';
+import { ActionButton, cx, FOCUS, SearchBox, StudentPage } from '@/components/dashboard/student/shared/StudentUI';
+import type { ClearanceItem } from '@/data/studentClearances';
 
-interface MyClearancesContentProps {
-  user: User;
-  selectedClearanceId?: string | null;
-  onSelectClearance?: (clearanceId: string, stepId?: string) => void;
-  onNavigate?: (section: string) => void;
-}
+type Filter = 'all' | 'progress' | 'approved' | 'locked';
 
-type FilterType = 'all' | 'in_progress' | 'approved' | 'locked';
+const FILTERS: { value: Filter; label: string; matches: (item: ClearanceItem) => boolean }[] = [
+  { value: 'all', label: 'All', matches: () => true },
+  { value: 'progress', label: 'In progress', matches: (item) => item.status !== 'approved' && item.status !== 'locked' },
+  { value: 'approved', label: 'Approved', matches: (item) => item.status === 'approved' },
+  { value: 'locked', label: 'Locked', matches: (item) => item.status === 'locked' },
+];
 
-/* ─── SVG Icons ─── */
+const NOTE = { green: 'text-[#15803D]', grey: 'text-[#8A9A90]', red: 'text-[#B42318]', amber: 'text-[#B54708]' };
 
-function SearchIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-      <circle cx="7" cy="7" r="5" stroke="#9CA3AF" strokeWidth="1.5" />
-      <path d="M11 11L14 14" stroke="#9CA3AF" strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
-  );
-}
+export default function MyClearancesContent() {
+  const { clearances, openClearance } = useStudentPortal();
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<Filter>('all');
 
-function CheckCircleIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-      <path d="M6 10.5L8.5 13L14 7" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-function LockIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-      <rect x="3.5" y="7" width="9" height="7" rx="1.5" stroke="#9CA3AF" strokeWidth="1.3" />
-      <path d="M5.5 7V5C5.5 3.61929 6.61929 2.5 8 2.5C9.38071 2.5 10.5 3.61929 10.5 5V7" stroke="#9CA3AF" strokeWidth="1.3" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function ArrowRightIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
-      <path d="M3 8H13M13 8L9 4M13 8L9 12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-/* ─── Status Badge ─── */
-
-function StatusBadge({ status }: { status: ClearanceItem['status'] }) {
-  if (status === 'approved') {
-    return (
-      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-medium bg-[#DCFCE7] text-[#15803D]" style={{ fontFamily: 'Inter, sans-serif' }}>
-        Approved
-      </span>
-    );
-  }
-  if (status === 'action_required') {
-    return (
-      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-medium bg-[#16A34A] text-white" style={{ fontFamily: 'Inter, sans-serif' }}>
-        Action required
-      </span>
-    );
-  }
-  return (
-    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-medium bg-[#F7FBF8] text-[#5E7165]" style={{ fontFamily: 'Inter, sans-serif' }}>
-      Locked
-    </span>
-  );
-}
-
-export default function MyClearancesContent({
-  user: _user,
-  onSelectClearance,
-}: MyClearancesContentProps) {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [activeFilter, setActiveFilter] = useState<FilterType>('all');
-
-  const counts = useMemo(() => {
-    return {
-      all: STUDENT_CLEARANCES.length,
-      in_progress: STUDENT_CLEARANCES.filter((c) => c.status === 'action_required').length,
-      approved: STUDENT_CLEARANCES.filter((c) => c.status === 'approved').length,
-      locked: STUDENT_CLEARANCES.filter((c) => c.status === 'locked').length,
-    };
-  }, []);
-
-  const filteredClearances = useMemo(() => {
-    return STUDENT_CLEARANCES.filter((item) => {
-      // Filter by status tab
-      if (activeFilter === 'in_progress' && item.status !== 'action_required') return false;
-      if (activeFilter === 'approved' && item.status !== 'approved') return false;
-      if (activeFilter === 'locked' && item.status !== 'locked') return false;
-
-      // Filter by search query
-      if (searchQuery.trim()) {
-        const query = searchQuery.toLowerCase().trim();
-        const matchTitle = item.title.toLowerCase().includes(query);
-        const matchDept = item.department.toLowerCase().includes(query);
-        const matchOfficer = item.officer.toLowerCase().includes(query);
-        return matchTitle || matchDept || matchOfficer;
-      }
-
-      return true;
-    });
-  }, [searchQuery, activeFilter]);
-
-  const handleResetFilters = () => {
-    setSearchQuery('');
-    setActiveFilter('all');
-  };
+  const term = query.trim().toLowerCase();
+  const found = clearances.filter((item) => [item.title, item.department, item.officer].some((text) => text.toLowerCase().includes(term)));
+  const shown = found.filter(FILTERS.find((item) => item.value === filter)!.matches);
 
   return (
-    <div className="flex-1 overflow-y-auto px-6 xl:px-10 py-8 min-w-0 bg-white max-sm:px-4">
-      {/* Page Header */}
-      <div className="mb-6">
-        <h1 className="text-[26px] font-bold text-[#13241A] font-jakarta tracking-tight mb-1">
-          My Clearances
-        </h1>
-        <p className="text-[14px] text-[#5F6D64]" style={{ fontFamily: 'Inter, sans-serif' }}>
-          Search all your clearances. Open one to see its steps and upload the required documents.
-        </p>
-      </div>
+    <StudentPage className="gap-5">
+      <header className="flex flex-col gap-1">
+        <h1 className="font-jakarta text-[24px] font-bold leading-[30px] text-[#13241A]">My Clearances</h1>
+        <p className="text-[14px] leading-[17px] text-[#5E7165] max-sm:leading-5">Search all your clearances. Open one to see its steps and upload the required documents.</p>
+      </header>
 
-      {/* Search & Filter Bar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 mb-6">
-        {/* Search input */}
-        <div className="relative flex-1 max-w-105">
-          <div className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none">
-            <SearchIcon />
-          </div>
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search clearances"
-            className="w-full h-10.5 pl-10 pr-9 rounded-xl border border-[#E2EBE5] bg-white text-[14px] text-[#13241A] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-1 focus:ring-[#15803D]/40 focus:border-[#15803D] transition-colors"
-            style={{ fontFamily: 'Inter, sans-serif' }}
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => setSearchQuery('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full flex items-center justify-center text-[#9CA3AF] hover:text-[#13241A] hover:bg-[#F3F6F4] cursor-pointer"
-            >
-              ✕
-            </button>
-          )}
-        </div>
-
-        {/* Filter Pills */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
-          <button
-            type="button"
-            onClick={() => setActiveFilter('all')}
-            className={`px-3.5 py-2 rounded-xl text-[13px] font-medium transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-              activeFilter === 'all'
-                ? 'bg-[#15803D] text-white shadow-xs'
-                : 'border border-[#E2EBE5] bg-white text-[#33463A] hover:bg-[#F7FBF8]'
-            }`}
-            style={{ fontFamily: 'Inter, sans-serif' }}
-          >
-            All <span className="opacity-90">{counts.all}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveFilter('in_progress')}
-            className={`px-3.5 py-2 rounded-xl text-[13px] font-medium transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-              activeFilter === 'in_progress'
-                ? 'bg-[#15803D] text-white shadow-xs'
-                : 'border border-[#E2EBE5] bg-white text-[#33463A] hover:bg-[#F7FBF8]'
-            }`}
-            style={{ fontFamily: 'Inter, sans-serif' }}
-          >
-            In progress <span className="opacity-90">{counts.in_progress}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveFilter('approved')}
-            className={`px-3.5 py-2 rounded-xl text-[13px] font-medium transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-              activeFilter === 'approved'
-                ? 'bg-[#15803D] text-white shadow-xs'
-                : 'border border-[#E2EBE5] bg-white text-[#33463A] hover:bg-[#F7FBF8]'
-            }`}
-            style={{ fontFamily: 'Inter, sans-serif' }}
-          >
-            Approved <span className="opacity-90">{counts.approved}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveFilter('locked')}
-            className={`px-3.5 py-2 rounded-xl text-[13px] font-medium transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-              activeFilter === 'locked'
-                ? 'bg-[#15803D] text-white shadow-xs'
-                : 'border border-[#E2EBE5] bg-white text-[#33463A] hover:bg-[#F7FBF8]'
-            }`}
-            style={{ fontFamily: 'Inter, sans-serif' }}
-          >
-            Locked <span className="opacity-90">{counts.locked}</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Clearances List */}
-      {filteredClearances.length > 0 ? (
-        <div className="space-y-3.5">
-          {filteredClearances.map((clearance) => {
-            const isLocked = clearance.status === 'locked';
-            const isActionRequired = clearance.status === 'action_required';
-
+      <div className="flex items-center gap-3.5 max-md:flex-col max-md:items-stretch">
+        <SearchBox label="Search clearances" value={query} onChange={setQuery} className="w-[380px] shrink-0 max-lg:w-auto max-lg:shrink max-lg:grow" />
+        <div role="group" aria-label="Filter clearances" className="flex gap-3.5 max-md:-mx-4 max-md:gap-2 max-md:overflow-x-auto max-md:px-4 max-md:[scrollbar-width:none]">
+          {FILTERS.map((item) => {
+            const active = item.value === filter;
             return (
-              <div
-                key={clearance.id}
-                className={`rounded-2xl border p-5 transition-all ${
-                  isActionRequired
-                    ? 'border-[#15803D] bg-white shadow-xs'
-                    : isLocked
-                    ? 'border-[#E5E7EB] bg-white'
-                    : 'border-[#E2EBE5] bg-white hover:border-[#C9D8CE]'
-                }`}
+              <button
+                key={item.value}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setFilter(item.value)}
+                className={cx(
+                  'flex shrink-0 cursor-pointer items-center gap-1.5 self-center rounded-xl px-3.5 text-[13px] font-medium leading-4 transition-colors',
+                  FOCUS,
+                  active ? 'h-9 bg-[#16A34A] text-white' : 'h-[38px] border border-[#E2EBE5] bg-white text-[#13241A] hover:border-[#C9D8CE]'
+                )}
               >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  {/* Left info block */}
-                  <div className="flex items-start gap-3.5">
-                    <div
-                      className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 ${
-                        clearance.status === 'approved'
-                          ? 'bg-[#16A34A]'
-                          : isLocked
-                          ? 'bg-[#F7FBF8] border border-[#C9D8CE]'
-                          : 'bg-[#F0FDF4] border-2 border-[#16A34A]'
-                      }`}
-                    >
-                      {clearance.status === 'approved' ? (
-                        <CheckCircleIcon />
-                      ) : isLocked ? (
-                        <LockIcon />
-                      ) : (
-                        <span className="text-[15px] font-semibold text-[#15803D] font-jakarta">
-                          {clearance.number}
-                        </span>
-                      )}
-                    </div>
-
-                    <div>
-                      <div className="flex items-center gap-2.5 flex-wrap">
-                        <h3 className="text-[16px] font-semibold text-[#13241A] font-jakarta">
-                          {clearance.title}
-                        </h3>
-                        <StatusBadge status={clearance.status} />
-                      </div>
-                      <p className="text-[13px] text-[#5F6D64] mt-0.5" style={{ fontFamily: 'Inter, sans-serif' }}>
-                        {clearance.department} · {clearance.officer}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Right actions block */}
-                  <div className="flex items-center justify-between sm:justify-end gap-5">
-                    <span
-                      className={`text-[13px] font-sans ${
-                        clearance.status === 'approved'
-                          ? 'text-[#15803D] font-medium'
-                          : 'text-[#9CA3AF]'
-                      }`}
-                    >
-                      {isLocked
-                        ? clearance.unlockMessage
-                        : `${clearance.stepsCompleted} of ${clearance.stepsTotal} steps`}
-                    </span>
-
-                    <button
-                      type="button"
-                      onClick={() => onSelectClearance?.(clearance.id)}
-                      className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-[13px] font-medium transition-colors cursor-pointer ${
-                        isLocked
-                          ? 'border-[#E5E7EB] text-[#9CA3AF] hover:bg-[#F9FAFB]'
-                          : 'border-[#E2EBE5] text-[#13241A] hover:bg-[#F7FBF8] hover:border-[#C9D8CE]'
-                      }`}
-                      style={{ fontFamily: 'Inter, sans-serif' }}
-                    >
-                      <span>View steps</span>
-                      <ArrowRightIcon />
-                    </button>
-                  </div>
-                </div>
-              </div>
+                {item.label}
+                <span className={cx('text-[12px] font-semibold', active ? 'text-[#BBF7D0]' : 'text-[#8A9A90]')}>{item.value === 'all' ? found.length : clearances.filter(item.matches).length}</span>
+              </button>
             );
           })}
         </div>
-      ) : (
-        /* Empty No Results State matching Figma [205:4084] */
-        <div className="rounded-2xl border border-[#E2EBE5] bg-white p-12 flex flex-col items-center justify-center text-center my-6">
-          <div className="w-14 h-14 rounded-full bg-[#F3F6F4] flex items-center justify-center text-[#5F6D64] mb-4">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-              <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="2" />
-              <path d="M16 16L21 21" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            </svg>
-          </div>
+      </div>
 
-          <h3 className="text-[17px] font-bold text-[#13241A] font-jakarta mb-1.5">
-            {searchQuery
-              ? `No clearances match “${searchQuery}”`
-              : 'No clearances match this filter'}
-          </h3>
-          <p className="text-[13px] text-[#5F6D64] max-w-105 mb-5" style={{ fontFamily: 'Inter, sans-serif' }}>
-            Check the spelling or try a clearance name like Library, Department or Bursary.
-          </p>
-
-          <button
-            type="button"
-            onClick={handleResetFilters}
-            className="px-4 py-2 rounded-xl border border-[#C9D8CE] bg-white text-[13px] font-semibold text-[#13241A] hover:bg-[#F7FBF8] transition-colors cursor-pointer"
-            style={{ fontFamily: 'Inter, sans-serif' }}
+      {shown.length === 0 && (
+        <section className="flex flex-col items-center gap-2.5 rounded-2xl border border-[#E2EBE5] bg-white px-6 py-14 text-center">
+          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#F0FDF4] text-[#15803D]">
+            <Icon name="search" size={22} />
+          </span>
+          <h2 className="font-jakarta text-[18px] font-bold leading-[23px] text-[#13241A]">
+            {term ? `No clearances match “${query.trim()}”` : 'No clearances here yet'}
+          </h2>
+          <p className="text-[14px] leading-[17px] text-[#5E7165]">{term ? 'Check the spelling or try a clearance name like Library, Department or Bursary.' : 'Choose another filter to see your clearances.'}</p>
+          <ActionButton
+            variant="outline"
+            className="h-[39px]"
+            onClick={() => {
+              setQuery('');
+              setFilter('all');
+            }}
           >
-            Clear search
-          </button>
-        </div>
+            {term ? 'Clear search' : 'Show all'}
+          </ActionButton>
+        </section>
       )}
-    </div>
+
+      {shown.map((clearance) => (
+        <article
+          key={clearance.id}
+          className={cx(
+            'rounded-2xl border bg-white p-5 max-sm:p-4',
+            clearance.status === 'hold' ? 'border-[#FECDCA]' : ['action_required', 'ready', 'in_review', 'returned'].includes(clearance.status) ? 'border-[#16A34A]' : 'border-[#E2EBE5]'
+          )}
+        >
+          <ClearanceHeader clearance={clearance}>
+            <span className="flex shrink-0 items-center gap-4">
+              <span className={cx('text-[13px] leading-5 max-sm:hidden', NOTE[clearance.progressTone])}>{clearance.progressNote}</span>
+              <button
+                type="button"
+                aria-label={`View steps, ${clearance.title}`}
+                onClick={() => openClearance(clearance.id)}
+                className={cx(
+                  'flex h-[34px] cursor-pointer items-center gap-1.5 rounded-[10px] border border-[#C9D8CE] px-3 text-[13px] font-medium leading-4 transition-colors hover:bg-[#F0FDF4]',
+                  clearance.status === 'locked' ? 'text-[#8A9A90]' : 'text-[#15803D]',
+                  FOCUS
+                )}
+              >
+                <span className="max-sm:hidden">View steps</span>
+                <Icon name="arrow" size={16} />
+              </button>
+            </span>
+          </ClearanceHeader>
+        </article>
+      ))}
+    </StudentPage>
   );
 }

@@ -2,19 +2,10 @@
 
 import React, { useState } from 'react';
 import type { User, Institution } from '@/types';
-import StudentSidebar from '@/components/dashboard/student/Sidebar';
 import HeaderBar from '@/components/dashboard/student/HeaderBar';
-import OverviewContent from '@/components/dashboard/student/OverviewContent';
-import MyClearancesContent from '@/components/dashboard/student/MyClearancesContent';
-import ClearanceDetailContent from '@/components/dashboard/student/ClearanceDetailContent';
-import ClearanceStepDetailContent from '@/components/dashboard/student/ClearanceStepDetailContent';
-import DocumentVaultContent from '@/components/dashboard/student/DocumentVaultContent';
-import TimelineContent from '@/components/dashboard/student/TimelineContent';
-import NotificationsContent from '@/components/dashboard/student/NotificationsContent';
-import ProfileSettingsContent from '@/components/dashboard/student/ProfileSettingsContent';
-import UploadDocumentModal, {
-  type UploadContext,
-} from '@/components/dashboard/student/UploadDocumentModal';
+import StudentSidebar from '@/components/dashboard/student/Sidebar';
+import { StudentPortalProvider, useStudentPortal } from '@/components/dashboard/student/shared/StudentPortal';
+import { StudentDialogs, StudentScreen } from '@/components/dashboard/student/shared/StudentScreens';
 import { INSTITUTIONS } from '@/data/institution';
 
 const DEMO_INSTITUTION: Institution = {
@@ -56,11 +47,11 @@ function MobileClearUsLogo() {
 
 function MobileDashboardView({
   onShowToast,
-  onOpenUploadModal,
 }: {
   onShowToast?: (msg: string) => void;
-  onOpenUploadModal: (ctx: UploadContext) => void;
 }) {
+  const { openDialog } = useStudentPortal();
+  const uploadDuesReceipt = () => openDialog({ type: 'upload', clearanceId: 'bursary', stepId: 'faculty-dues' });
   return (
     <div className="flex flex-col h-full w-full bg-white overflow-hidden text-[#13241A] relative">
       {/* Top Mobile App Bar */}
@@ -144,11 +135,7 @@ function MobileDashboardView({
           <button
             type="button"
             onClick={() => {
-              onOpenUploadModal({
-                clearanceTitle: 'Bursary Clearance',
-                stepTitle: 'Upload faculty dues receipt',
-                docDescription: 'Payment receipt · PDF, JPG or PNG',
-              });
+              uploadDuesReceipt();
               onShowToast?.('Opening upload for Bursary dues receipt');
             }}
             className="w-full mt-3 py-2 px-3 rounded-xl bg-[#16A34A] hover:bg-[#15803D] active:scale-98 text-white text-[12px] font-semibold flex items-center justify-center gap-1.5 shadow-xs transition-all cursor-pointer"
@@ -226,11 +213,7 @@ function MobileDashboardView({
           {/* Card 3: Bursary */}
           <div
             onClick={() => {
-              onOpenUploadModal({
-                clearanceTitle: 'Bursary Clearance',
-                stepTitle: 'Upload faculty dues receipt',
-                docDescription: 'Payment receipt · PDF, JPG or PNG',
-              });
+              uploadDuesReceipt();
               onShowToast?.('Opening upload for Bursary dues receipt');
             }}
             className="p-2.5 rounded-xl border border-[#16A34A] bg-white flex items-center justify-between shadow-2xs hover:shadow-xs transition-all cursor-pointer"
@@ -298,178 +281,45 @@ function MobileDashboardView({
   );
 }
 
-export default function HeroDashboardMockup({ onShowToast }: HeroDashboardMockupProps) {
-  const [activeSection, setActiveSection] = useState('dashboard');
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [selectedClearanceId, setSelectedClearanceId] = useState<string | null>(null);
-  const [selectedStepId, setSelectedStepId] = useState<string | null>(null);
-  const [uploadModalContext, setUploadModalContext] = useState<UploadContext | null>(null);
-  const [unreadCount, setUnreadCount] = useState(2);
-
-  const handleSelectClearance = (clearanceId: string, stepId?: string) => {
-    setSelectedClearanceId(clearanceId);
-    setSelectedStepId(stepId || null);
-    setActiveSection('clearances');
-    if (onShowToast) {
-      onShowToast(`Viewing ${clearanceId.replace('-', ' ')} clearance`);
-    }
-  };
-
-  const renderContent = () => {
-    switch (activeSection) {
-      case 'clearances':
-        if (selectedClearanceId && selectedStepId) {
-          return (
-            <ClearanceStepDetailContent
-              user={DEMO_USER}
-              clearanceId={selectedClearanceId}
-              stepId={selectedStepId}
-              onBackToClearance={() => setSelectedStepId(null)}
-              onBackToAllClearances={() => {
-                setSelectedStepId(null);
-                setSelectedClearanceId(null);
-              }}
-              onSelectStep={(stepId) => setSelectedStepId(stepId)}
-              onOpenUploadModal={(ctx) => setUploadModalContext(ctx)}
-            />
-          );
-        }
-        if (selectedClearanceId) {
-          return (
-            <ClearanceDetailContent
-              user={DEMO_USER}
-              clearanceId={selectedClearanceId}
-              onBack={() => {
-                setSelectedStepId(null);
-                setSelectedClearanceId(null);
-              }}
-              onSelectStep={(stepId) => setSelectedStepId(stepId)}
-              onOpenUploadModal={(ctx) => setUploadModalContext(ctx)}
-            />
-          );
-        }
-        return (
-          <MyClearancesContent
-            user={DEMO_USER}
-            selectedClearanceId={selectedClearanceId}
-            onSelectClearance={handleSelectClearance}
-            onNavigate={setActiveSection}
-          />
-        );
-      case 'notifications':
-        return (
-          <NotificationsContent
-            user={DEMO_USER}
-            onOpenUploadModal={(ctx) => setUploadModalContext(ctx)}
-            onNavigate={setActiveSection}
-            onUnreadCountChange={setUnreadCount}
-          />
-        );
-      case 'timeline':
-        return (
-          <TimelineContent
-            user={DEMO_USER}
-            onOpenUploadModal={(ctx) => setUploadModalContext(ctx)}
-            onNavigate={setActiveSection}
-          />
-        );
-      case 'vault':
-        return (
-          <DocumentVaultContent
-            user={DEMO_USER}
-            onOpenUploadModal={(ctx) => setUploadModalContext(ctx)}
-            onNavigate={setActiveSection}
-          />
-        );
-      case 'settings':
-        return (
-          <ProfileSettingsContent
-            user={DEMO_USER}
-            institution={DEMO_INSTITUTION}
-            onNavigate={setActiveSection}
-          />
-        );
-      case 'dashboard':
-      default:
-        return (
-          <OverviewContent
-            user={DEMO_USER}
-            onNavigate={setActiveSection}
-            onOpenUploadModal={(ctx) => setUploadModalContext(ctx)}
-            onSelectClearance={handleSelectClearance}
-            padding="p-1 sm:p-2"
-            textSize="text-sm"
-          />
-        );
-    }
-  };
+function DesktopDashboardView() {
+  const { user, section, unreadCount, goTo, openDialog } = useStudentPortal();
+  const [collapsed, setCollapsed] = useState(false);
 
   return (
-    <div className="h-full w-full bg-white overflow-hidden relative">
-      {/* Mobile-tailored Student Dashboard View (shown on < md screens) */}
-      <div className="block md:hidden h-full w-full">
-        <MobileDashboardView
-          onShowToast={onShowToast}
-          onOpenUploadModal={(ctx) => setUploadModalContext(ctx)}
-        />
-      </div>
-
-      {/* Desktop Full Student Dashboard View (shown on md+ screens) */}
-      <div className="hidden md:flex h-full w-full bg-white overflow-hidden relative">
-        {/* Real Student Sidebar [385:191] */}
-        <StudentSidebar
-          user={DEMO_USER}
-          activeSection={activeSection}
-          onNavigate={(section) => {
-            setSelectedClearanceId(null);
-            setSelectedStepId(null);
-            setActiveSection(section);
-            if (onShowToast) {
-              onShowToast(`Switched tab to ${section}`);
-            }
-          }}
-          collapsed={sidebarCollapsed}
-          onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
-          unreadCount={unreadCount}
-          className="h-full hidden md:flex"
-        />
-
-        {/* Main Column: Real HeaderBar [385:299] + Real Content [385:39] */}
-        <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
-          <HeaderBar
-            institution={DEMO_INSTITUTION}
-            onNavigate={(section) => {
-              setSelectedClearanceId(null);
-              setSelectedStepId(null);
-              setActiveSection(section);
-              if (onShowToast) {
-                onShowToast(`Switched tab to ${section}`);
-              }
-            }}
-            unreadCount={unreadCount}
-          />
-
-          {/* Scrollable Viewport with Real Dashboard Page */}
-          <div className="flex-1 overflow-y-auto min-w-0 bg-white">
-            {renderContent()}
-          </div>
-        </div>
-
-        {/* Bottom Fade Gradient matching Figma [385:334] */}
-        <div className="absolute bottom-0 left-0 right-0 h-24 bg-linear-to-t from-white via-white/80 to-transparent pointer-events-none z-10" />
-      </div>
-
-      {/* Shared Upload Modal inside Mockup */}
-      <UploadDocumentModal
-        isOpen={!!uploadModalContext}
-        context={uploadModalContext}
-        onClose={() => setUploadModalContext(null)}
-        onUploadSuccess={(docName) => {
-          if (onShowToast) {
-            onShowToast(`File attached: ${docName}`);
-          }
-        }}
+    <div className="hidden md:flex h-full w-full bg-white overflow-hidden relative">
+      <StudentSidebar
+        user={user}
+        activeSection={section}
+        onNavigate={goTo}
+        onContactRegistry={() => openDialog({ type: 'registry' })}
+        onLogOut={() => openDialog({ type: 'signout' })}
+        collapsed={collapsed}
+        onToggleCollapse={() => setCollapsed((current) => !current)}
+        unreadCount={unreadCount}
+        className="h-full"
       />
+      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+        <HeaderBar />
+        <StudentScreen />
+      </div>
+
+      {/* Bottom Fade Gradient matching Figma [385:334] */}
+      <div className="absolute bottom-0 left-0 right-0 h-24 bg-linear-to-t from-white via-white/80 to-transparent pointer-events-none z-10" />
     </div>
+  );
+}
+
+export default function HeroDashboardMockup({ onShowToast }: HeroDashboardMockupProps) {
+  return (
+    <StudentPortalProvider institution={DEMO_INSTITUTION} user={DEMO_USER} onAnnounce={onShowToast}>
+      <div className="h-full w-full bg-white overflow-hidden relative">
+        {/* Phone-sized view, shown below the md width */}
+        <div className="block md:hidden h-full w-full">
+          <MobileDashboardView onShowToast={onShowToast} />
+        </div>
+        <DesktopDashboardView />
+        <StudentDialogs />
+      </div>
+    </StudentPortalProvider>
   );
 }
