@@ -32,6 +32,7 @@ import {
   type ClearanceProcess,
 } from '@/data/staffOfficer';
 import type { Institution, StaffProfile } from '@/types';
+import { authPath } from '@/lib/authPaths';
 
 interface OfficerWorkspaceProps {
   institution: Institution;
@@ -172,7 +173,7 @@ export default function OfficerWorkspaceCoordinator({ institution, profile: init
     try {
       await fetch('/api/auth/logout', { method: 'POST' });
     } finally {
-      router.push('/auth/signed-out');
+      router.push(`${authPath(institution.code, 'student', 'signed-out')}?as=staff`);
     }
   };
 
