@@ -79,6 +79,9 @@ export function proxy(request: NextRequest) {
 
   if (pathname === '/' || pathname === '/auth') {
     url.pathname = `/auth/${tenant}`;
+  } else if (!['auth', 'student', 'staff'].includes(segments[0])) {
+    // Only these pages belong to a school. The rest (privacy, terms) are the same everywhere.
+    return NextResponse.next();
   } else {
     const restOfPath = segments.slice(1).join('/');
     url.pathname = `/${segments[0]}/${tenant}${restOfPath ? `/${restOfPath}` : ''}`;

@@ -2,6 +2,7 @@ import { cookies } from 'next/headers';
 import { getBackendUrl } from '@/lib/api/client';
 import { getTenantFromHost } from '@/lib/tenant';
 import { isDevMode } from '@/lib/mode';
+import { markReturning } from '@/lib/sessionCookies';
 
 function decodeJwtPayload(token: string): Record<string, unknown> {
   try {
@@ -85,6 +86,8 @@ export async function POST(request: Request) {
       if (tenant) {
         store.set('cu_tenant', tenant, { ...cookieBase, httpOnly: false, maxAge: 60 * 60 * 24 });
       }
+
+      markReturning(store);
 
       return Response.json({ verified: true, ...data });
     }
