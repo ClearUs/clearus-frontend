@@ -241,7 +241,7 @@ function ClearanceCard({ clearance, onSelectClearance, onOpenUploadModal }: Clea
 
   return (
     <div
-      className={`rounded-xl border p-5 transition-shadow ${
+      className={`rounded-xl border p-5 max-sm:in-[.student-portal]:p-4 transition-shadow ${
         isActionRequired
           ? 'border-[#15803D] bg-[#FFFFFF] shadow-xs'
           : isLocked
@@ -249,7 +249,7 @@ function ClearanceCard({ clearance, onSelectClearance, onOpenUploadModal }: Clea
           : 'border-[#E2EBE5] bg-white hover:border-[#C9D8CE]'
       }`}
     >
-      <div className="flex items-start justify-between">
+      <div className="flex items-start justify-between max-sm:in-[.student-portal]:flex-col max-sm:in-[.student-portal]:gap-2">
         <div
           className={`flex items-start gap-3 ${!isLocked ? 'cursor-pointer' : ''}`}
           onClick={() => {
@@ -275,7 +275,7 @@ function ClearanceCard({ clearance, onSelectClearance, onOpenUploadModal }: Clea
           </div>
 
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 max-sm:in-[.student-portal]:flex-wrap max-sm:in-[.student-portal]:gap-y-1">
               <h3 className="text-[15px] font-semibold text-[#13241A] font-jakarta hover:text-[#15803D] transition-colors">
                 {clearance.title}
               </h3>
@@ -287,7 +287,7 @@ function ClearanceCard({ clearance, onSelectClearance, onOpenUploadModal }: Clea
           </div>
         </div>
 
-        <span className={`text-[13px] shrink-0 ml-4 font-sans ${clearance.status === "approved" ? "text-[#15803D]" : "text-[#9CA3AF]"}`}>
+        <span className={`text-[13px] shrink-0 ml-4 max-sm:in-[.student-portal]:ml-13 max-sm:in-[.student-portal]:shrink font-sans ${clearance.status === "approved" ? "text-[#15803D]" : "text-[#9CA3AF]"}`}>
           {isLocked
             ? clearance.unlockMessage
             : `${clearance.stepsCompleted} of ${clearance.stepsTotal} steps`}
@@ -297,9 +297,9 @@ function ClearanceCard({ clearance, onSelectClearance, onOpenUploadModal }: Clea
       {isActionRequired && clearance.documents && (
         <div className="mt-4 space-y-3">
           {clearance.documents.map((doc, i) => (
-            <div key={i} className="flex items-center justify-between bg-[#F7FBF8] border border-[#E2EBE5] rounded-xl p-2.5">
+            <div key={i} className="flex items-center justify-between bg-[#F7FBF8] border border-[#E2EBE5] rounded-xl p-2.5 max-sm:in-[.student-portal]:flex-wrap max-sm:in-[.student-portal]:gap-2.5">
               <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-white border border-[#C9D8CE] flex items-center justify-center">
+                <div className="w-8 h-8 max-sm:in-[.student-portal]:shrink-0 rounded-lg bg-white border border-[#C9D8CE] flex items-center justify-center">
                   <FileIcon />
                 </div>
                 <div>
@@ -338,7 +338,7 @@ function ClearanceCard({ clearance, onSelectClearance, onOpenUploadModal }: Clea
                     docDescription: doc.description,
                   })
                 }
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-transparent text-white text-[13px] font-medium cursor-pointer bg-[#16A34A] hover:bg-[#15803D] transition-colors"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-transparent text-white text-[13px] font-medium cursor-pointer bg-[#16A34A] hover:bg-[#15803D] transition-colors max-sm:in-[.student-portal]:w-full max-sm:in-[.student-portal]:justify-center"
                 style={{ fontFamily: 'Inter, sans-serif' }}
               >
                 Add document
@@ -370,9 +370,9 @@ export default function OverviewContent({
   return (
     <div className="flex-1 flex overflow-hidden min-w-0">
       {/* Main scroll area */}
-      <div className="flex-1 overflow-y-auto px-6 xl:px-8 py-6 min-w-0">
+      <div className="flex-1 overflow-y-auto px-6 xl:px-8 py-6 min-w-0 max-sm:in-[.student-portal]:px-4">
         {/* Welcome hero */}
-        <div className="rounded-2xl overflow-hidden relative p-6 mb-8 border border-[#E2EBE5] bg-white">
+        <div className="rounded-2xl overflow-hidden relative p-6 mb-8 border max-sm:in-[.student-portal]:p-5 border-[#E2EBE5] bg-white">
           <Image src="/images/hero-banner.png" alt="banner" width={808} height={420} className="absolute left-0 top-0 h-full" />
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 relative z-10">
             <div className="flex-1">
@@ -399,7 +399,7 @@ export default function OverviewContent({
                 You have {totalCount - approvedCount} clearances left. Upload your Bursary payment
                 receipt to move on to the final sign off.
               </p>
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-4 max-sm:in-[.student-portal]:flex-wrap">
                 <button
                   type="button"
                   onClick={() =>
@@ -431,7 +431,7 @@ export default function OverviewContent({
         </div>
 
         {/* Clearances section */}
-        <div className="bg-white rounded-2xl p-6 mb-8 border border-[#E2EBE5]">
+        <div className="bg-white rounded-2xl p-6 mb-8 border max-sm:in-[.student-portal]:p-4 border-[#E2EBE5]">
           <div className="flex items-center justify-between mb-1">
             <h2 className="text-[18px] font-bold text-[#13241A] font-jakarta">
               Clearances

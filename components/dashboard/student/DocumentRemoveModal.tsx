@@ -65,7 +65,7 @@ export default function DocumentRemoveModal({
       />
 
       {/* Modal Dialog matching Figma [205:11622] (440x306, pad=[32,32,32,32], gap=16, r=20, fill=#FFFFFF) */}
-      <div className="relative w-full max-w-[440px] rounded-[20px] bg-white shadow-2xl p-8 flex flex-col items-center text-center z-10 animate-in fade-in zoom-in-95 duration-150">
+      <div className="relative w-full max-w-[440px] rounded-[20px] bg-white shadow-2xl p-8 flex flex-col items-center text-center z-10 animate-in fade-in zoom-in-95 duration-150 max-lg:max-h-full max-lg:overflow-y-auto">
         {/* Status Icon [205:11623] (72x72, r=999, fill=#FEE4E2) */}
         <div className="w-[72px] h-[72px] rounded-full bg-[#FEE4E2] flex items-center justify-center shrink-0 mb-4">
           <TrashIcon />

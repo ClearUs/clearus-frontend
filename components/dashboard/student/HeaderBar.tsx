@@ -91,7 +91,7 @@ export default function HeaderBar({ institution, onNavigate, unreadCount = 2, cl
   return (
     <header className={`h-16 bg-white border-b border-[#E2EBE5] flex items-center justify-between px-3 sm:px-6 shrink-0 ${className ?? ''}`}>
       {/* Search */}
-      <div className="relative flex-1 max-w-110">
+      <div className="relative flex-1 max-w-110 max-lg:in-[.student-portal]:mr-3 max-lg:in-[.student-portal]:min-w-0">
         <div className="absolute left-3 top-1/2 -translate-y-1/2">
           <SearchIcon />
         </div>
@@ -163,7 +163,7 @@ export default function HeaderBar({ institution, onNavigate, unreadCount = 2, cl
               />
             )}
           </div>
-          <div className="flex flex-col">
+          <div className="flex flex-col max-md:in-[.student-portal]:sr-only">
             <span className="text-[12px] sm:text-[13px] font-semibold text-[#13241A] leading-tight font-jakarta whitespace-nowrap">
               {institution.name}
             </span>

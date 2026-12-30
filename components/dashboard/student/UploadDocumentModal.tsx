@@ -138,7 +138,7 @@ export default function UploadDocumentModal({
       />
 
       {/* Modal Dialog matching Figma [205:4267] (520x549, r=20, fill=#FFFFFF) */}
-      <div className="relative w-full max-w-130 rounded-[20px] bg-white shadow-2xl overflow-hidden z-10 animate-in fade-in zoom-in-95 duration-150 flex flex-col">
+      <div className="relative w-full max-w-130 rounded-[20px] bg-white shadow-2xl overflow-hidden z-10 animate-in fade-in zoom-in-95 duration-150 flex flex-col max-lg:max-h-full max-lg:overflow-y-auto">
         {/* Header [205:4268] (520x98, pad=[22,24,22,24], gap=14) */}
         <div className="flex items-start justify-between px-6 py-5.5 border-b border-[#F0F4F1] shrink-0">
           <div className="flex items-center gap-3.5 min-w-0">

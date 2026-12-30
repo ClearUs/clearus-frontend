@@ -170,9 +170,9 @@ export default function ProfileSettingsContent({
   };
 
   return (
-    <div className="flex-1 flex overflow-hidden min-w-0 bg-white">
+    <div className="flex-1 flex overflow-hidden min-w-0 bg-white max-lg:flex-col max-lg:overflow-y-auto">
       {/* Main scrollable column */}
-      <div className="flex-1 overflow-y-auto px-6 xl:px-10 py-8 min-w-0">
+      <div className="flex-1 overflow-y-auto px-6 xl:px-10 py-8 min-w-0 max-lg:flex-none max-lg:overflow-visible max-sm:px-4">
         {/* Page Header */}
         <div className="mb-6">
           <h1 className="text-[26px] font-bold text-[#13241A] font-jakarta tracking-tight mb-1">
@@ -184,9 +184,9 @@ export default function ProfileSettingsContent({
         </div>
 
         {/* Student Profile Card */}
-        <div className="rounded-2xl border border-[#E2EBE5] bg-white p-6 mb-6 shadow-xs">
+        <div className="rounded-2xl border border-[#E2EBE5] bg-white p-6 max-sm:p-4 mb-6 shadow-xs">
           {/* Avatar and Name banner */}
-          <div className="flex items-start justify-between gap-4 pb-6 border-b border-[#F0F4F1] mb-6 flex-wrap">
+          <div className="flex items-start justify-between gap-4 pb-6 max-sm:wrap-anywhere border-b border-[#F0F4F1] mb-6 flex-wrap">
             <div className="flex items-center gap-4">
               <div className="w-16 h-16 rounded-full overflow-hidden bg-[#D1D5DB] shrink-0 border border-[#E2EBE5]">
                 <Image
@@ -269,7 +269,7 @@ export default function ProfileSettingsContent({
 
             {/* Email Address (Editable) */}
             <div className="p-3.5 rounded-xl border border-[#E2EBE5] bg-white flex items-center justify-between focus-within:border-[#15803D]">
-              <div className="flex-1 mr-2">
+              <div className="flex-1 mr-2 max-lg:min-w-0">
                 <span className="block text-[11px] text-[#9CA3AF] uppercase font-sans font-medium mb-0.5">
                   Email address
                 </span>
@@ -283,7 +283,7 @@ export default function ProfileSettingsContent({
                     className="w-full text-[14px] text-[#13241A] font-jakarta bg-transparent outline-none"
                   />
                 ) : (
-                  <span className="text-[14px] font-medium text-[#13241A] font-jakarta">
+                  <span className="text-[14px] font-medium text-[#13241A] font-jakarta max-lg:break-words">
                     {email}
                   </span>
                 )}
@@ -300,7 +300,7 @@ export default function ProfileSettingsContent({
 
             {/* Phone Number (Editable) */}
             <div className="p-3.5 rounded-xl border border-[#E2EBE5] bg-white flex items-center justify-between focus-within:border-[#15803D]">
-              <div className="flex-1 mr-2">
+              <div className="flex-1 mr-2 max-lg:min-w-0">
                 <span className="block text-[11px] text-[#9CA3AF] uppercase font-sans font-medium mb-0.5">
                   Phone number
                 </span>
@@ -343,12 +343,12 @@ export default function ProfileSettingsContent({
         </div>
 
         {/* Security Card */}
-        <div className="rounded-2xl border border-[#E2EBE5] bg-white p-6 shadow-xs">
+        <div className="rounded-2xl border border-[#E2EBE5] bg-white p-6 max-sm:p-4 shadow-xs">
           <h3 className="text-[18px] font-bold text-[#13241A] font-jakarta mb-5">Security</h3>
 
           <div className="space-y-4">
             {/* Item 1: Password */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border border-[#E2EBE5] bg-white hover:border-[#C9D8CE] transition-all">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border border-[#E2EBE5] bg-white hover:border-[#C9D8CE] transition-all max-sm:wrap-anywhere">
               <div className="flex items-center gap-3.5">
                 <div className="w-10 h-10 rounded-xl bg-[#F0FDF4] border border-[#DCFCE7] flex items-center justify-center shrink-0">
                   <KeyIcon />
@@ -371,7 +371,7 @@ export default function ProfileSettingsContent({
             </div>
 
             {/* Item 2: 2FA */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border border-[#E2EBE5] bg-white hover:border-[#C9D8CE] transition-all">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border border-[#E2EBE5] bg-white hover:border-[#C9D8CE] transition-all max-sm:wrap-anywhere">
               <div className="flex items-center gap-3.5">
                 <div className="w-10 h-10 rounded-xl bg-[#F0FDF4] border border-[#DCFCE7] flex items-center justify-center shrink-0">
                   <ShieldCheckIcon />
@@ -380,7 +380,7 @@ export default function ProfileSettingsContent({
                   <h4 className="text-[15px] font-bold text-[#13241A] font-jakarta">
                     Two-factor authentication
                   </h4>
-                  <p className="text-[12px] text-[#9CA3AF]" style={{ fontFamily: 'Inter, sans-serif' }}>
+                  <p className="text-[12px] text-[#9CA3AF] max-sm:wrap-anywhere" style={{ fontFamily: 'Inter, sans-serif' }}>
                     Required · codes are sent to {user.email ? user.email.replace(/^([^@]{1})[^@]+(@.+)$/, '$1•••••$2') : (isDemo ? 'c•••••u@youruniversity.edu.ng' : 'c•••••u@futo.edu.ng')}
                   </p>
                 </div>
@@ -392,7 +392,7 @@ export default function ProfileSettingsContent({
             </div>
 
             {/* Item 3: Active Sessions */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border border-[#E2EBE5] bg-white hover:border-[#C9D8CE] transition-all">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border border-[#E2EBE5] bg-white hover:border-[#C9D8CE] transition-all max-sm:wrap-anywhere">
               <div className="flex items-center gap-3.5">
                 <div className="w-10 h-10 rounded-xl bg-[#F0FDF4] border border-[#DCFCE7] flex items-center justify-center shrink-0">
                   <DeviceIcon />
@@ -418,9 +418,9 @@ export default function ProfileSettingsContent({
       </div>
 
       {/* Right Column (Side Panels) */}
-      <div className="w-[320px] shrink-0 border-l border-[#E2EBE5] p-6 space-y-6 overflow-y-auto">
+      <div className="w-[320px] shrink-0 border-l border-[#E2EBE5] p-6 space-y-6 overflow-y-auto max-lg:w-full max-lg:border-l-0 max-lg:border-t max-lg:overflow-visible max-sm:px-4">
         {/* University Crest Card */}
-        <div className="rounded-2xl border border-[#E2EBE5] bg-white p-5 shadow-xs flex items-center gap-3.5">
+        <div className="rounded-2xl border border-[#E2EBE5] bg-white p-5 shadow-xs flex items-center gap-3.5 max-sm:wrap-anywhere">
           <div className="w-11 h-11 rounded-xl bg-[#F7FBF8] border border-[#E2EBE5] p-1 flex items-center justify-center shrink-0 overflow-hidden">
             {isDemo ? (
               <ClearUsLogo size={32} />
