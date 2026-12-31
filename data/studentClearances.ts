@@ -13,7 +13,7 @@ export interface StepInstructionWorkflow {
   detail: string;
 }
 
-export type StepStatus = 'pending' | 'in_review' | 'approved' | 'returned' | 'locked' | 'paused';
+export type StepStatus = 'pending' | 'in_review' | 'approved' | 'returned' | 'locked' | 'paused' | 'closed';
 
 export interface ClearanceStep {
   id: string;
@@ -37,7 +37,7 @@ export interface ClearanceStep {
   returned?: { by: string; date: string; reason: string; notice: string };
 }
 
-export type ClearanceStatus = 'approved' | 'action_required' | 'ready' | 'in_review' | 'returned' | 'hold' | 'paused' | 'locked';
+export type ClearanceStatus = 'approved' | 'action_required' | 'ready' | 'in_review' | 'returned' | 'hold' | 'paused' | 'locked' | 'closed';
 
 export interface ClearanceItem {
   id: string;
@@ -290,7 +290,7 @@ const BURSARY_OPEN: ClearanceChange = {
   steps: [{ status: 'pending' }, { status: 'pending' }],
 };
 
-export const STUDENT_STATES = ['welcome', 'not-started', 'in-review', 'returned', 'hold', 'cleared', 'not-open', 'closing', 'closed', 'offline', 'loading'] as const;
+export const STUDENT_STATES = ['welcome', 'not-started', 'in-review', 'returned', 'hold', 'cleared', 'not-open', 'closing', 'closed', 'unit-closed', 'offline', 'loading'] as const;
 export type StudentState = (typeof STUDENT_STATES)[number];
 
 export function clearancesFor(state: StudentState): ClearanceItem[] {
@@ -392,6 +392,19 @@ export function clearancesFor(state: StudentState): ClearanceItem[] {
           progressNote: '0 of 2 steps',
           notice: { tone: 'red', lead: 'The clearance deadline has passed.', body: 'Closed on 30 Nov 2026. Request an extension to continue.' },
           steps: [{ status: 'paused' }, { status: 'paused' }],
+        },
+      });
+    // The school removed the office that reviews a clearance the student had begun.
+    case 'unit-closed':
+      return withChanges({
+        library: LIBRARY_DONE,
+        department: DEPARTMENT_DONE,
+        bursary: {
+          status: 'closed',
+          officer: '',
+          progressNote: 'Closed',
+          notice: { tone: 'plain', lead: 'This clearance is closed.', body: 'Nothing more can be handed in, and it no longer counts towards your progress. Contact the Registry if you have questions.' },
+          steps: [{ status: 'closed' }, { status: 'closed' }],
         },
       });
     default:

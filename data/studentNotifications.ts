@@ -92,6 +92,7 @@ export function notificationsFor(state: StudentState): NotificationItem[] {
     case 'in-review':
     case 'closing':
     case 'closed':
+    case 'unit-closed':
       return INITIAL_NOTIFICATIONS;
     case 'returned':
       return INITIAL_NOTIFICATIONS.filter((item) => item.id === 'n5' || item.id === 'n6');

@@ -28,6 +28,7 @@ const STATUS_TEXT: Record<ClearanceStatus, string> = {
   hold: 'On hold',
   paused: 'Paused',
   locked: 'Locked',
+  closed: 'Closed',
 };
 
 const BELL_ICON: Record<NotificationItem['iconType'], { icon: IconName; className: string }> = {

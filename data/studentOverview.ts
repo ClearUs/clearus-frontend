@@ -53,6 +53,21 @@ const FILES = [
 
 /** The wording for each version of the dashboard; "{name}" is the first name. */
 export const OVERVIEW: Record<Exclude<StudentState, 'loading'>, OverviewContentData> = {
+  'unit-closed': {
+    banner: {
+      tone: 'amber',
+      title: 'Bursary Clearance is closed',
+      body: 'Nothing more can be handed in. It no longer counts towards your progress.',
+    },
+    eyebrow: SESSION,
+    title: 'Welcome back, {name}',
+    body: 'Your Library and Department clearances are approved. The Registry can tell you what replaces the closed one.',
+    primary: { label: 'View all clearances', action: { type: 'section', section: 'clearances' } },
+    secondary: { label: 'Contact the Registry', action: { type: 'registry' } },
+    percent: 67,
+    activity: EARLIER,
+    files: FILES,
+  },
   welcome: {
     eyebrow: SESSION,
     title: 'Welcome back, {name}',

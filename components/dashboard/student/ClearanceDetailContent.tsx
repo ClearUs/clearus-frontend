@@ -69,7 +69,7 @@ export default function ClearanceDetailContent({ clearance }: { clearance: Clear
                   <ClearanceBadge status={clearance.status} />
                 </div>
                 <p className="text-[13px] leading-4 text-[#5E7165]">
-                  {clearance.department} · {clearance.officer}
+                  {[clearance.department, clearance.officer].filter(Boolean).join(' · ')}
                 </p>
               </div>
               <span className={cx('shrink-0 text-[13px] leading-4 max-sm:hidden', NOTE[clearance.progressTone])}>{clearance.progressNote}</span>

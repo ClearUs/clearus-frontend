@@ -11,7 +11,7 @@ type Filter = 'all' | 'progress' | 'approved' | 'locked';
 
 const FILTERS: { value: Filter; label: string; matches: (item: ClearanceItem) => boolean }[] = [
   { value: 'all', label: 'All', matches: () => true },
-  { value: 'progress', label: 'In progress', matches: (item) => item.status !== 'approved' && item.status !== 'locked' },
+  { value: 'progress', label: 'In progress', matches: (item) => !['approved', 'locked', 'closed'].includes(item.status) },
   { value: 'approved', label: 'Approved', matches: (item) => item.status === 'approved' },
   { value: 'locked', label: 'Locked', matches: (item) => item.status === 'locked' },
 ];

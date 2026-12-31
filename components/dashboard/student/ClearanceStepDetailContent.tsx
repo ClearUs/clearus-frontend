@@ -15,6 +15,7 @@ const STATUS: Record<StepStatus, { label: string; tone: BadgeTone; mark: MarkKin
   returned: { label: 'Returned', tone: 'danger', mark: 'returned' },
   locked: { label: 'Locked', tone: 'muted', mark: 'locked' },
   paused: { label: 'Paused', tone: 'muted', mark: 'locked' },
+  closed: { label: 'Closed', tone: 'muted', mark: 'locked' },
 };
 
 const CARD = 'flex flex-col gap-3.5 rounded-2xl border border-[#E2EBE5] bg-white px-6 py-[22px] max-sm:px-4';
@@ -192,7 +193,7 @@ export default function ClearanceStepDetailContent({ clearance, step }: { cleara
             </section>
           )}
 
-          {step.fileName && (step.status === 'in_review' || step.status === 'approved') && (
+          {step.fileName && (step.status === 'in_review' || step.status === 'approved' || step.status === 'closed') && (
             <section className={CARD}>
               <h2 className={TITLE}>Your document</h2>
               <div className="flex items-center gap-3 rounded-xl border border-[#E2EBE5] bg-[#F7FBF8] px-3.5 py-3">

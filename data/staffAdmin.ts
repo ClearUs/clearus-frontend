@@ -90,6 +90,8 @@ export interface UnitClearance {
   officerId?: string;
   /** Only a draft gives it to this unit, so students are not affected yet. */
   planned?: boolean;
+  /** Set once students have begun it: how many are not yet approved. It closes with the unit. */
+  unfinished?: number;
 }
 
 export interface Unit {

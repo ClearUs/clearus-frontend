@@ -92,7 +92,7 @@ export default function ProfileSettingsContent() {
             <Panel tone="green" className="flex flex-col gap-3.5">
               <PanelTitle>Clearance summary</PanelTitle>
               {[
-                ['Clearances cleared', `${cleared} of ${clearances.length}`],
+                ['Clearances cleared', `${cleared} of ${clearances.filter((item) => item.status !== 'closed').length}`],
                 ['Receipts needed', String(receipts)],
                 ['Deadline', '30 Nov 2026'],
               ].map(([label, value]) => (

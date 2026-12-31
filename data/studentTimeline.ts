@@ -118,6 +118,7 @@ export function timelineFor(state: StudentState): TimelineEvent[] {
     case 'in-review':
     case 'closing':
     case 'closed':
+    case 'unit-closed':
       return INITIAL_TIMELINE_EVENTS;
     case 'returned':
       return INITIAL_TIMELINE_EVENTS.slice(3);
