@@ -1,13 +1,13 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import Image from 'next/image';
+import React, { useState } from 'react';
 import UniversityCrest, { hasUniversityCrest } from '@/components/landing/UniversityCrest';
 import { LogoIcon } from '@/components/dashboard/staff/shared/StaffIcons';
 import { Icon, type IconName } from '@/components/dashboard/student/shared/StudentIcons';
 import { useStudentPortal } from '@/components/dashboard/student/shared/StudentPortal';
-import { ActionButton, cx, FOCUS, PageHeading, Panel, PanelTitle, StatusBadge, StudentPage, TwoColumns } from '@/components/dashboard/student/shared/StudentUI';
-import { getStudentMe, type StudentProfile } from '@/lib/api';
+import { ActionButton, cx, FOCUS, PageHeading, Panel, PanelTitle, StatusBadge, StudentPage, StudentPhoto, TwoColumns } from '@/components/dashboard/student/shared/StudentUI';
+import { thisDevice } from '@/lib/live/api';
+import { longDay } from '@/lib/live/format';
 
 /** A record field: locked ones belong to the Registry, the others open the contact pop-up. */
 function RecordField({ label, value, onEdit }: { label: string; value: string; onEdit?: () => void }) {
@@ -51,25 +51,15 @@ const maskEmail = (email: string) => {
 };
 
 export default function ProfileSettingsContent() {
-  const { institution, user, contact, clearances, openDialog, goTo, showToast } = useStudentPortal();
-  const [record, setRecord] = useState<StudentProfile | null>(null);
+  const { live, institution, user, contact, clearances, openDialog, goTo, showToast } = useStudentPortal();
   const [signedOutOthers, setSignedOutOthers] = useState(false);
-
-  useEffect(() => {
-    let current = true;
-    getStudentMe()
-      .then((profile) => {
-        if (current) setRecord(profile);
-      })
-      .catch(() => undefined);
-    return () => {
-      current = false;
-    };
-  }, []);
 
   const department = user.department;
   const cleared = clearances.filter((item) => item.status === 'approved').length;
-  const receipts = clearances.find((item) => item.id === 'bursary')?.steps.filter((step) => !['approved', 'in_review', 'closed'].includes(step.status)).length ?? 0;
+  const receipts = clearances.filter((item) => live || item.id === 'bursary').flatMap((item) => item.steps).filter((step) => !['approved', 'in_review', 'closed'].includes(step.status)).length;
+  const record = live?.record;
+  // The next closing date among the clearances that are still open.
+  const deadline = clearances.filter((item) => !['approved', 'closed'].includes(item.status) && item.closesOn).sort((a, b) => Date.parse(a.closesOn) - Date.parse(b.closesOn))[0]?.closesOn;
   const domain = institution.domain ?? `${institution.code.toLowerCase()}.clearus.tech`;
   const divider = <span className="h-px bg-[#E2EBE5]" />;
 
@@ -93,8 +83,8 @@ export default function ProfileSettingsContent() {
               <PanelTitle>Clearance summary</PanelTitle>
               {[
                 ['Clearances cleared', `${cleared} of ${clearances.filter((item) => item.status !== 'closed').length}`],
-                ['Receipts needed', String(receipts)],
-                ['Deadline', '30 Nov 2026'],
+                [live ? 'Documents needed' : 'Receipts needed', String(receipts)],
+                ...(!live ? [['Deadline', '30 Nov 2026']] : deadline ? [['Deadline', deadline]] : []),
               ].map(([label, value]) => (
                 <div key={label} className="flex items-center justify-between gap-4 text-[14px] leading-[22px]">
                   <span className="text-[#33463A]">{label}</span>
@@ -115,21 +105,21 @@ export default function ProfileSettingsContent() {
         <div className="flex flex-col gap-6">
           <section aria-label="Student record" className="flex flex-col gap-6 rounded-2xl border border-[#E2EBE5] bg-white p-7 max-sm:p-4">
             <div className="flex items-center gap-[18px] max-sm:flex-wrap">
-              <Image src="/images/profile.png" width={72} height={72} alt={user.name} className="h-[72px] w-[72px] rounded-full border border-[#E2EBE5] object-cover" />
+              <StudentPhoto user={user} size={72} />
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <h2 className="font-jakarta text-[24px] font-bold leading-8 text-[#13241A] max-sm:text-[20px] max-sm:leading-7">{user.name}</h2>
-                <p className="break-words text-[14px] leading-[22px] text-[#5E7165]">Matric no. {user.matricNo ?? record?.matric_number ?? user.id}</p>
+                <p className="break-words text-[14px] leading-[22px] text-[#5E7165]">Matric no. {user.matricNo ?? user.id}</p>
               </div>
-              <StatusBadge tone="outline">Final year · 2025/2026</StatusBadge>
+              <StatusBadge tone="outline">{live ? `${record?.level} Level` : 'Final year · 2025/2026'}</StatusBadge>
             </div>
             {divider}
             <div className="grid grid-cols-2 gap-4 max-sm:grid-cols-1">
-              <RecordField label="Faculty" value="Faculty of Physical Sciences" />
-              <RecordField label="Department" value={department} />
-              <RecordField label="Programme" value={`B.Sc ${department}`} />
+              <RecordField label="Faculty" value={record ? record.faculty || 'Not on your record' : 'Faculty of Physical Sciences'} />
+              <RecordField label="Department" value={department || 'Not on your record'} />
+              {!live && <RecordField label="Programme" value={`B.Sc ${department}`} />}
               <RecordField label="Level" value={`${record?.level ?? 400} Level`} />
               <RecordField label="Email address" value={contact.email} onEdit={() => openDialog({ type: 'contact' })} />
-              <RecordField label="Phone number" value={contact.phone} onEdit={() => openDialog({ type: 'contact' })} />
+              <RecordField label="Phone number" value={contact.phone || 'Add your phone number'} onEdit={() => openDialog({ type: 'contact' })} />
             </div>
             <p className="flex gap-2.5 rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] px-3.5 py-3 text-[13px] leading-5 text-[#33463A]">
               <Icon name="info" size={18} className="mt-px text-[#15803D]" />
@@ -139,7 +129,7 @@ export default function ProfileSettingsContent() {
 
           <section aria-label="Security" className="flex flex-col gap-5 rounded-2xl border border-[#E2EBE5] bg-white p-7 max-sm:p-4">
             <h2 className="font-jakarta text-[20px] font-bold leading-7 text-[#13241A]">Security</h2>
-            <SecurityRow icon="key" title="Password" note="Last changed 3 months ago">
+            <SecurityRow icon="key" title="Password" note={!record ? 'Last changed 3 months ago' : record.passwordChangedAt ? `Last changed ${longDay(record.passwordChangedAt)}` : 'Never changed'}>
               <ActionButton variant="outline" className="h-[42px]" onClick={() => openDialog({ type: 'password' })}>
                 Change password
               </ActionButton>
@@ -149,8 +139,9 @@ export default function ProfileSettingsContent() {
               <StatusBadge tone="soft">Required</StatusBadge>
             </SecurityRow>
             {divider}
-            <SecurityRow icon="shield" title="Active sessions" note="This device · Chrome on Android · Active now">
-              {!signedOutOthers && (
+            <SecurityRow icon="shield" title="Active sessions" note={`This device · ${live ? thisDevice() : 'Chrome on Android'} · Active now`}>
+              {/* Changing the password is what signs other devices out; the API has no other way. */}
+              {!signedOutOthers && !live && (
                 <ActionButton
                   variant="ghost"
                   className="h-9 px-3 text-[#15803D]!"

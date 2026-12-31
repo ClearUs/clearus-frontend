@@ -1,10 +1,13 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Icon, type IconName } from '@/components/dashboard/student/shared/StudentIcons';
 import { useStudentPortal } from '@/components/dashboard/student/shared/StudentPortal';
 import { ActionButton, cx, EmptyPanel, FilterChips, FOCUS, PageHeading, Panel, PanelTitle, StudentPage, TwoColumns } from '@/components/dashboard/student/shared/StudentUI';
 import type { NotificationItem } from '@/data/studentNotifications';
+import type { NotificationPreferenceResponse } from '@/lib/api/schema';
+import { reasonOf } from '@/lib/live/api';
+import { readPreferences, savePreferences } from '@/lib/live/student';
 
 type Filter = 'all' | 'unread' | NotificationItem['category'];
 
@@ -62,14 +65,40 @@ const PREFERENCES = [
   { id: 'weekly', title: 'Weekly summary', note: 'Progress digest every Monday', on: false },
 ];
 
+/** The kinds of email behind each switch. */
+const kindsOf = (id: string, saved: NotificationPreferenceResponse[]) => saved.filter((item) => !item.is_locked && (item.kind === 'weekly_summary') === (id === 'weekly'));
+
 function Preferences() {
-  const [on, setOn] = useState(() => new Set(PREFERENCES.filter((item) => item.on).map((item) => item.id)));
-  const toggle = (id: string) =>
+  const { live, showToast } = useStudentPortal();
+  const isLive = !!live;
+  const [on, setOn] = useState(() => new Set(PREFERENCES.filter((item) => (isLive ? item.id === 'app' : item.on)).map((item) => item.id)));
+  const [saved, setSaved] = useState<NotificationPreferenceResponse[]>([]);
+
+  const show = useCallback((preferences: NotificationPreferenceResponse[]) => {
+    setSaved(preferences);
+    setOn(new Set(['app', ...['email', 'weekly'].filter((id) => kindsOf(id, preferences).some((item) => item.email))]));
+  }, []);
+  useEffect(() => {
+    if (isLive) readPreferences().then(show).catch(() => undefined);
+  }, [isLive, show]);
+
+  const toggle = (id: string) => {
+    const email = !on.has(id);
+    const kinds = kindsOf(id, saved);
+    if (isLive && kinds.length === 0) return;
     setOn((current) => {
       const next = new Set(current);
       if (!next.delete(id)) next.add(id);
       return next;
     });
+    if (!isLive) return;
+    savePreferences(kinds.map((item) => ({ kind: item.kind, email })))
+      .then(show)
+      .catch((error) => {
+        show(saved);
+        showToast({ tone: 'error', title: 'Your choice was not saved', body: reasonOf(error) });
+      });
+  };
   return (
     <Panel className="flex flex-col gap-[18px]">
       <div className="flex flex-col gap-[18px]">
@@ -77,7 +106,7 @@ function Preferences() {
         <p className="text-[13px] leading-5 text-[#5E7165]">Choose how ClearUs reaches you about your clearance.</p>
       </div>
       <span className="h-px bg-[#E2EBE5]" />
-      {PREFERENCES.map((item) => {
+      {PREFERENCES.filter((item) => !isLive || item.id !== 'weekly' || kindsOf('weekly', saved).length > 0).map((item) => {
         const active = on.has(item.id);
         const always = item.id === 'app';
         return (
@@ -147,7 +176,7 @@ export default function NotificationsContent() {
       <TwoColumns railWidth={344} rail={<Preferences />}>
         <section aria-label="Notifications" className="overflow-hidden rounded-2xl border border-[#E2EBE5] bg-white">
           {shown.length === 0 && <p className="px-6 py-14 text-center text-[14px] leading-[22px] text-[#5E7165]">Nothing here right now.</p>}
-          {(['TODAY', 'EARLIER THIS MONTH'] as const).map((group) => {
+          {(['TODAY', 'EARLIER THIS MONTH', 'EARLIER'] as const).map((group) => {
             const items = shown.filter((item) => item.group === group);
             if (items.length === 0) return null;
             return (

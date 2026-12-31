@@ -13,6 +13,7 @@ export interface TimelineEvent {
     variant: 'action_required' | 'approved' | 'returned';
   };
   attachedDocName?: string;
+  attachedDocId?: string;
 }
 
 export const INITIAL_TIMELINE_EVENTS: TimelineEvent[] = [

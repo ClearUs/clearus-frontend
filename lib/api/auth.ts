@@ -1,10 +1,13 @@
-import { apiRequest } from './client';
+import { apiRequest } from './request';
 import type {
   LoginStep1Response,
   LoginStep2Response,
   RefreshedTokens,
   PasswordResetConfirmPayload,
   Request2faCodePayload,
+  StaffMe,
+  StudentLookup,
+  StudentProfile,
 } from './types';
 
 export async function loginStep1(email: string, password: string, tenant?: string): Promise<LoginStep1Response> {
@@ -24,11 +27,32 @@ export async function loginVerify2fa(email: string, code: string, tenant?: strin
 }
 
 export async function refreshToken(refresh: string, tenant?: string): Promise<RefreshedTokens> {
-  return apiRequest<RefreshedTokens>('/api/v1/auth/refresh', {
+  return apiRequest<RefreshedTokens>('/api/v1/auth/token/refresh/', {
     method: 'POST',
     body: { refresh },
     tenant,
   });
+}
+
+/** Revokes the refresh token, so the session cannot be renewed. */
+export async function logout(refresh: string, token: string, tenant?: string): Promise<unknown> {
+  return apiRequest('/api/v1/auth/logout/', { method: 'POST', body: { refresh }, token, tenant, signal: AbortSignal.timeout(5_000) });
+}
+
+export async function getStudentProfile(token: string, tenant?: string): Promise<StudentProfile> {
+  return apiRequest<StudentProfile>('/api/v1/iam/students/me/', { token, tenant });
+}
+
+export async function getStaffMe(token: string, tenant?: string): Promise<StaffMe> {
+  return apiRequest<StaffMe>('/api/v1/iam/staff/me/', { token, tenant });
+}
+
+export async function updatePhone(phone_number: string, token: string, tenant?: string): Promise<unknown> {
+  return apiRequest('/api/v1/core/users/me/', { method: 'PATCH', body: { phone_number }, token, tenant });
+}
+
+export async function lookupStudent(student: { matric_number: string } | { email: string }, tenant?: string): Promise<StudentLookup> {
+  return apiRequest<StudentLookup>('/api/v1/iam/students/registration/lookup/', { method: 'POST', body: student, tenant });
 }
 
 export async function verifyToken(token: string, tenant?: string): Promise<Record<string, unknown>> {
@@ -73,21 +97,12 @@ export async function verifyStudentEmail(
   });
 }
 
-export interface Verify2faCodeResponse {
-  two_factor_token: string;
-}
-
-export async function verify2faCode(
-  code: string,
-  token?: string,
-  tenant?: string,
-): Promise<Verify2faCodeResponse> {
-  return apiRequest<Verify2faCodeResponse>('/api/v1/core/auth/2fa/verify/', {
+/** Every session ends with the old password; the tokens that come back keep this one. */
+export async function changePassword(current: string, next: string, token: string, tenant?: string): Promise<RefreshedTokens> {
+  return apiRequest<RefreshedTokens>('/api/v1/core/users/me/password/', {
     method: 'POST',
-    body: { code },
+    body: { current_password: current, new_password: next, confirm_password: next },
     token,
     tenant,
   });
 }
-
-

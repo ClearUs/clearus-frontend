@@ -2,16 +2,17 @@
 
 import React, { useRef } from 'react';
 import { Icon } from '@/components/dashboard/student/shared/StudentIcons';
+import { either, fileType } from '@/lib/live/format';
 import { cx, FOCUS } from '@/components/dashboard/student/shared/StudentUI';
 
 export const FILE_TYPES = '.pdf,.jpg,.jpeg,.png';
 export const MAX_FILE_BYTES = 5 * 1048576;
 
 /** Why a file cannot be sent, in the words of the design. */
-export function fileProblems(file: File): string[] {
+export function fileProblems(file: File, { maxBytes = MAX_FILE_BYTES, accepts = ['PDF', 'JPG', 'PNG'] }: { maxBytes?: number; accepts?: string[] } = {}): string[] {
   const problems: string[] = [];
-  if (file.size > MAX_FILE_BYTES) problems.push('This file is larger than 5 MB.');
-  if (!/\.(pdf|jpe?g|png)$/i.test(file.name)) problems.push('Only PDF, JPG or PNG files are accepted.');
+  if (file.size > maxBytes) problems.push(`This file is larger than ${Math.round(maxBytes / 1048576)} MB.`);
+  if (!accepts.includes(fileType(file.name))) problems.push(`Only ${either(accepts)} files are accepted.`);
   return problems;
 }
 

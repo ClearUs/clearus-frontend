@@ -28,7 +28,7 @@ export default async function StaffDashboardPage({ params, searchParams }: Dashb
 
   // Server-side role gate: non-staff sessions are redirected to their own
   // workspace before any staff UI renders.
-  const user = await requireRole(institution.code, 'staff');
+  const user = await requireRole(institution.code, 'staff', await searchParams);
   const { as, state } = await searchParams;
 
   // Without a staff session, demo mode shows the sample officer. `?as=` and

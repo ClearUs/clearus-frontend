@@ -15,6 +15,8 @@ interface TwoFactorViewProps {
   errorMsg: string;
   isLoading: boolean;
   startExpired?: boolean;
+  title?: string;
+  action?: string;
 }
 
 /** "Did not get a code?" with the wait before another one can be sent. */
@@ -26,7 +28,7 @@ export function ResendLine({ left, onResend }: { left: number; onResend: () => v
   );
 }
 
-export default function TwoFactorView({ email, onVerify, onResend, errorMsg, isLoading, startExpired }: TwoFactorViewProps) {
+export default function TwoFactorView({ email, onVerify, onResend, errorMsg, isLoading, startExpired, title = 'Two-step verification', action = 'Verify and continue' }: TwoFactorViewProps) {
   const [digits, setDigits] = useState(EMPTY_CODE);
   const [expiredEarly, setExpiredEarly] = useState(Boolean(startExpired));
   const [life, restartLife] = useCountdown(CODE_SECONDS);
@@ -71,11 +73,11 @@ export default function TwoFactorView({ email, onVerify, onResend, errorMsg, isL
   return (
     <AuthCard key="enter" width={errorMsg ? 465 : 458} onSubmit={() => code.length === 6 && !isLoading && onVerify(code)}>
       <AuthMark icon="shield" />
-      <AuthHeading title="Two-step verification">Enter the 6-digit code we sent to {maskEmail(email)}.</AuthHeading>
+      <AuthHeading title={title}>Enter the 6-digit code we sent to {maskEmail(email)}.</AuthHeading>
       <OtpInput value={digits} onChange={change} disabled={isLoading} error={Boolean(errorMsg)} />
       {errorMsg && <AuthAlert>{errorMsg}</AuthAlert>}
       <AuthButton type="submit" disabled={code.length < 6} busy={isLoading && 'Checking…'}>
-        Verify and continue
+        {action}
       </AuthButton>
       <ResendLine left={wait} onResend={resend} />
       {!errorMsg && (

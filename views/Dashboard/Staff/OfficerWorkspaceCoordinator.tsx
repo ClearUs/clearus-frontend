@@ -20,7 +20,6 @@ import ContactRegistryModal from '@/components/dashboard/student/ContactRegistry
 import {
   APPROVED_THIS_WEEK_BASELINE,
   APPROVED_TODAY_BASELINE,
-  CLEARANCE_NAME,
   CLEARED_BASELINE,
   NOTIFICATIONS,
   OVERDUE_HOURS,
@@ -28,6 +27,7 @@ import {
   RETURNED_THIS_WEEK_BASELINE,
   SESSION_LABEL,
   buildOfficerData,
+  clearanceNameOf,
   submissionStatus,
   type ClearanceProcess,
 } from '@/data/staffOfficer';
@@ -50,7 +50,7 @@ export default function OfficerWorkspaceCoordinator({ institution, profile: init
   const scroller = useRef<HTMLElement>(null);
 
   const [data, setData] = useState(() => {
-    const built = buildOfficerData(institution, initialProfile.clearanceId);
+    const built = buildOfficerData(institution, initialProfile.clearanceId ?? 'bursary');
     return preview === 'empty' ? { ...built, submissions: built.submissions.filter((item) => submissionStatus(item) !== 'needs_review') } : built;
   });
   const [profile, setProfile] = useState(initialProfile);
@@ -227,7 +227,7 @@ export default function OfficerWorkspaceCoordinator({ institution, profile: init
             />
           );
         }
-        return <StudentsContent key={`students-${query}`} eyebrow={`${profile.unit} · ${SESSION_LABEL}`} subtitle={`Students and their progress in the ${CLEARANCE_NAME[profile.clearanceId]}.`} students={data.students} initialQuery={query} onView={(id) => go('students', { id })} />;
+        return <StudentsContent key={`students-${query}`} eyebrow={`${profile.unit} · ${SESSION_LABEL}`} subtitle={`Students and their progress in the ${clearanceNameOf(profile)}.`} students={data.students} initialQuery={query} onView={(id) => go('students', { id })} />;
       case 'activity':
         return (
           <ActivityContent

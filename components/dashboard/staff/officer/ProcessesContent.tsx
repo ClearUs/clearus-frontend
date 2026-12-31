@@ -3,7 +3,7 @@
 import React from 'react';
 import { Lock14GreenIcon, Lock14Icon } from '@/components/dashboard/staff/shared/StaffIcons';
 import { Button, Card, Chip, PageBody } from '@/components/dashboard/staff/shared/StaffUI';
-import { SESSION_LABEL, type ClearanceProcess } from '@/data/staffOfficer';
+import { placeLine, type ClearanceProcess } from '@/data/staffOfficer';
 import type { StaffProfile } from '@/types';
 
 const GRID = 'grid grid-cols-[330px_240px_110px_150px_1fr] items-center px-6';
@@ -19,7 +19,8 @@ interface ProcessesContentProps {
   profile: StaffProfile;
   processes: ClearanceProcess[];
   onView: (id: string) => void;
-  onDuplicate: (process: ClearanceProcess) => void;
+  /** Left out where officers cannot make copies: the API keeps copies to the Registry. */
+  onDuplicate?: (process: ClearanceProcess) => void;
 }
 
 export default function ProcessesContent({ profile, processes, onView, onDuplicate }: ProcessesContentProps) {
@@ -27,11 +28,11 @@ export default function ProcessesContent({ profile, processes, onView, onDuplica
     <PageBody className="gap-6">
       <header className="flex max-w-[720px] flex-col gap-2">
         <p className="text-[12px] font-semibold uppercase leading-[15px] text-[#15803D]">
-          {profile.unit} · {SESSION_LABEL}
+          {placeLine(profile)}
         </p>
         <h1 className="font-jakarta text-[32px] font-bold leading-10 text-[#13241A]">Clearance Processes</h1>
         <p className="text-[15px] leading-[18px] text-[#5E7165]">
-          See how every clearance is set up. You can view any process and make your own copy, but only the Registry Admin can edit or publish the original.
+          See how every clearance is set up. {onDuplicate ? 'You can view any process and make your own copy, but only the Registry Admin can edit or publish the original.' : 'You can view any process, but only the Registry Admin can edit or publish it.'}
         </p>
       </header>
 
@@ -39,7 +40,7 @@ export default function ProcessesContent({ profile, processes, onView, onDuplica
         <Lock14GreenIcon className="shrink-0" />
         <div className="flex flex-col gap-0.5">
           <p className="text-[14px] font-semibold leading-[17px] text-[#13241A]">Read-only for officers</p>
-          <p className="text-[13px] leading-4 text-[#5E7165]">Processes are locked. Open one to review it, or duplicate it to start your own draft.</p>
+          <p className="text-[13px] leading-4 text-[#5E7165]">{onDuplicate ? 'Processes are locked. Open one to review it, or duplicate it to start your own draft.' : 'Processes are locked. Open one to review it.'}</p>
         </div>
       </div>
 
@@ -69,7 +70,7 @@ export default function ProcessesContent({ profile, processes, onView, onDuplica
                   {process.unit}
                 </span>
                 <span role="cell" className="text-[14px] leading-[17px] text-[#13241A]">
-                  {countSteps(process.steps.length)}
+                  {countSteps(process.stepCount ?? process.steps.length)}
                 </span>
                 <span role="cell">
                   <StatusChip status={process.status} />
@@ -78,9 +79,11 @@ export default function ProcessesContent({ profile, processes, onView, onDuplica
                   <Button variant="outline" size="sm" aria-label={`View ${process.name}`} onClick={() => onView(process.id)}>
                     View
                   </Button>
-                  <Button variant="outline" size="sm" aria-label={`Duplicate ${process.name}`} onClick={() => onDuplicate(process)}>
-                    Duplicate
-                  </Button>
+                  {onDuplicate && (
+                    <Button variant="outline" size="sm" aria-label={`Duplicate ${process.name}`} onClick={() => onDuplicate(process)}>
+                      Duplicate
+                    </Button>
+                  )}
                 </div>
               </div>
             ))}
@@ -97,17 +100,17 @@ export default function ProcessesContent({ profile, processes, onView, onDuplica
 interface ProcessDetailContentProps {
   process: ClearanceProcess;
   onBack: () => void;
-  onDuplicate: () => void;
+  onDuplicate?: () => void;
 }
 
 export function ProcessDetailContent({ process, onBack, onDuplicate }: ProcessDetailContentProps) {
   const published = process.status === 'published';
   const summary = [
     ['Steps', String(process.steps.length)],
-    ['Documents', String(process.steps.length)],
+    ['Documents', String(process.documentCount ?? process.steps.length)],
     ...(published
       ? [
-          ['Opens', 'Immediately'],
+          ['Opens', process.opens ?? 'Immediately'],
           ['Reviewing officer', process.officer],
           ['Students in progress', String(process.studentsInProgress)],
         ]
@@ -141,9 +144,11 @@ export function ProcessDetailContent({ process, onBack, onDuplicate }: ProcessDe
             {process.lastPublished && ` · Last published ${process.lastPublished}`}
           </p>
         </div>
-        <Button size="sm" onClick={onDuplicate}>
-          Duplicate clearance
-        </Button>
+        {onDuplicate && (
+          <Button size="sm" onClick={onDuplicate}>
+            Duplicate clearance
+          </Button>
+        )}
       </section>
 
       <div className="flex flex-col gap-5 xl:flex-row xl:items-start">
@@ -187,7 +192,7 @@ export function ProcessDetailContent({ process, onBack, onDuplicate }: ProcessDe
           {published && (
             <div className="flex gap-2.5 rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] p-3.5">
               <Lock14GreenIcon className="shrink-0" />
-              <p className="text-[13px] leading-4 text-[#5E7165]">This process is locked. Only the Registry Admin can edit or publish it. Duplicate it to make your own draft.</p>
+              <p className="text-[13px] leading-4 text-[#5E7165]">This process is locked. Only the Registry Admin can edit or publish it.{onDuplicate && ' Duplicate it to make your own draft.'}</p>
             </div>
           )}
         </div>

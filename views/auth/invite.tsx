@@ -8,21 +8,25 @@ import { Button, Chip } from '@/components/dashboard/staff/shared/StaffUI';
 import { Field } from '@/components/dashboard/staff/shared/StaffForm';
 import PlainHeader, { headerLink } from '@/components/shared/PlainHeader';
 import TwoFactorView from '@/components/auth/TwoFactorView';
+import { TEMPORARY_PRESENTATION_DEMO_MODE } from '@/lib/mode';
 import { PASSWORD_RULES, isStrongPassword } from '@/lib/password';
-import type { Audience } from '@/lib/authPaths';
-import type { Invite } from '@/lib/invites';
+import { authPath, type Audience } from '@/lib/authPaths';
+import type { Invite, InviteLink } from '@/lib/invites';
 import { postJson as post } from '@/lib/postJson';
 import type { Institution } from '@/types';
 
 interface InviteViewProps {
-  audience: Audience;
+  /** Missing when the link does not say who it is for. */
+  audience?: Audience;
   institution: Institution;
-  token: string;
+  link: InviteLink;
   invite: Invite;
 }
 
-export default function InviteView({ audience, institution, token, invite }: InviteViewProps) {
+export default function InviteView({ audience, institution, link, invite }: InviteViewProps) {
   // Set once the password is saved: next comes the emailed code.
+  const router = useRouter();
+  const [expired, setExpired] = useState(invite.status === 'expired');
   const [saved, setSaved] = useState<{ password: string; simulated: boolean } | null>(null);
 
   return (
@@ -36,7 +40,7 @@ export default function InviteView({ audience, institution, token, invite }: Inv
 
         {/* The design sits the card 50px below the middle of the page. */}
         <main className={`flex flex-1 flex-col items-center justify-center px-4 py-8 ${saved ? '' : 'sm:pt-[132px]'}`}>
-          {saved ? <VerifyStep audience={audience} institution={institution} email={invite.email ?? ''} {...saved} /> : invite.status === 'expired' ? <ExpiredCard audience={audience} institution={institution} token={token} email={invite.email} /> : <PasswordCard audience={audience} institution={institution} token={token} invite={invite} onSaved={setSaved} />}
+          {saved ? <VerifyStep audience={audience ?? 'staff'} institution={institution} email={invite.email ?? ''} {...saved} /> : expired ? <ExpiredCard audience={audience} institution={institution} link={link} email={invite.email} /> : <PasswordCard audience={audience} institution={institution} link={link} invite={invite} onExpired={() => setExpired(true)} onSaved={(done) => (done.simulated ? setSaved(done) : router.push(authPath(institution.code, audience)))} />}
         </main>
       </div>
     </MotionConfig>
@@ -58,7 +62,7 @@ function InviteCard({ centered, children }: { centered?: boolean; children: Reac
 
 /* ─── Set your password ─── */
 
-function PasswordCard({ audience, institution, token, invite, onSaved }: InviteViewProps & { onSaved: (saved: { password: string; simulated: boolean }) => void }) {
+function PasswordCard({ audience, institution, link, invite, onExpired, onSaved }: InviteViewProps & { onExpired: () => void; onSaved: (saved: { password: string; simulated: boolean }) => void }) {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [tried, setTried] = useState(false);
@@ -76,21 +80,20 @@ function PasswordCard({ audience, institution, token, invite, onSaved }: InviteV
     if (!isStrongPassword(password) || confirm !== password) return;
     setBusy(true);
     setFailure('');
-    const { ok, data } = await post('/api/auth/invite', { audience, institution: institution.code, token, password });
-    // Signing in with the new password is what sends the code.
-    if (ok && !data.simulated) await post('/api/auth/login', { email: invite.email, password });
+    const { ok, status, data } = await post('/api/auth/invite', { audience: audience ?? 'staff', institution: institution.code, ...link, password });
     setBusy(false);
-    if (ok) onSaved({ password, simulated: Boolean(data.simulated) });
+    if (status === 410) onExpired();
+    else if (ok) onSaved({ password, simulated: Boolean(data.simulated) });
     else setFailure(data.detail || 'Your password wasn’t saved. Please try again.');
   };
 
   return (
     <InviteCard>
       <form onSubmit={submit} noValidate className="contents">
-        <Chip>{institution.shortName || institution.code} · {audience === 'staff' ? 'Staff' : 'Student'} account</Chip>
+        <Chip>{institution.shortName || institution.code} · {!audience ? 'ClearUs' : audience === 'staff' ? 'Staff' : 'Student'} account</Chip>
         <h1 className="font-jakarta text-[30px] font-extrabold leading-9 tracking-[-0.3px]">Set your password</h1>
         <p className="text-[15px] leading-[22px] text-[#5E7165]">
-          Welcome, {invite.name}. {audience === 'staff' ? `You’ve been added as a reviewing officer for ${invite.unit}. Choose a password to finish setting up your account.` : 'Your school admin has created your ClearUs account. Choose a password to start your graduation clearance.'}
+          {invite.name ? `Welcome, ${invite.name}.` : 'Welcome.'} {audience !== 'student' ? `You’ve been added ${invite.unit ? `as a reviewing officer for ${invite.unit}` : `to ${institution.shortName || institution.name} on ClearUs`}. Choose a password to finish setting up your account.` : 'Your school admin has created your ClearUs account. Choose a password to start your graduation clearance.'}
         </p>
         {/* Lets password managers save the login under the right account. */}
         <input type="text" name="username" autoComplete="username" value={invite.email ?? ''} readOnly hidden />
@@ -114,7 +117,7 @@ function PasswordCard({ audience, institution, token, invite, onSaved }: InviteV
         <Button type="submit" className="w-full" aria-disabled={busy}>
           {busy ? 'Saving…' : 'Set password and continue'}
         </Button>
-        <p className="text-[13px] leading-4 text-[#5E7165]">Next, you’ll verify with a code sent to your email.</p>
+        <p className="text-[13px] leading-4 text-[#5E7165]">{TEMPORARY_PRESENTATION_DEMO_MODE ? 'Next, you’ll verify with a code sent to your email.' : 'Next, you’ll sign in and verify with a code sent to your email.'}</p>
       </form>
     </InviteCard>
   );
@@ -134,7 +137,7 @@ function Failure({ children }: { children: string }) {
 
 /* ─── Link expired ─── */
 
-function ExpiredCard({ audience, institution, token, email }: { audience: Audience; institution: Institution; token: string; email?: string }) {
+function ExpiredCard({ audience, institution, link, email }: { audience?: Audience; institution: Institution; link: InviteLink; email?: string }) {
   const [state, setState] = useState<'idle' | 'busy' | 'sent'>('idle');
   const [failure, setFailure] = useState('');
   const address = email ?? 'your school address';
@@ -143,7 +146,7 @@ function ExpiredCard({ audience, institution, token, email }: { audience: Audien
     if (state !== 'idle') return;
     setState('busy');
     setFailure('');
-    const { ok, data } = await post('/api/auth/invite', { audience, institution: institution.code, token, action: 'resend' });
+    const { ok, data } = await post('/api/auth/invite', { audience, institution: institution.code, ...link, action: 'resend' });
     setState(ok ? 'sent' : 'idle');
     if (!ok) setFailure(data.detail || 'We couldn’t send a new link. Please try again.');
   };
@@ -155,13 +158,15 @@ function ExpiredCard({ audience, institution, token, email }: { audience: Audien
       </span>
       <h1 className="font-jakarta text-[28px] font-extrabold leading-[34px] tracking-[-0.14px]">This link has expired</h1>
       <p role="status" className="break-words text-[15px] leading-[22px] text-[#5E7165] sm:-mx-px">
-        {state === 'sent' ? `We emailed a new link to ${address}. It works for 48 hours and only once.` : `For your security, the link to set your password works for 48 hours and only once. Request a new one and we’ll email it to ${address}.`}
+        {state === 'sent' ? `We emailed a new link to ${address}. It works for 48 hours and only once.` : `For your security, the link to set your password works for ${TEMPORARY_PRESENTATION_DEMO_MODE ? '48 hours' : '14 days'} and only once.${TEMPORARY_PRESENTATION_DEMO_MODE ? ` Request a new one and we’ll email it to ${address}.` : ''}`}
       </p>
       <Failure>{failure}</Failure>
-      <Button className="w-full" disabled={state === 'sent'} aria-disabled={state !== 'idle'} onClick={resend}>
-        {state === 'sent' ? 'New link sent' : state === 'busy' ? 'Sending…' : 'Email me a new link'}
-      </Button>
-      <p className="text-[13px] leading-4 text-[#5E7165]">Still stuck? Ask your {audience === 'staff' ? 'Registry admin' : 'Registry'}.</p>
+      {TEMPORARY_PRESENTATION_DEMO_MODE && (
+        <Button className="w-full" disabled={state === 'sent'} aria-disabled={state !== 'idle'} onClick={resend}>
+          {state === 'sent' ? 'New link sent' : state === 'busy' ? 'Sending…' : 'Email me a new link'}
+        </Button>
+      )}
+      <p className="text-[13px] leading-4 text-[#5E7165]">{TEMPORARY_PRESENTATION_DEMO_MODE ? 'Still stuck? Ask your' : 'To get a new link, ask your'} {audience === 'staff' ? 'Registry admin' : 'Registry'}.</p>
     </InviteCard>
   );
 }
@@ -179,7 +184,7 @@ function VerifyStep({ audience, institution, email, password, simulated }: { aud
     setError('');
     setLoading(true);
     // Sample invites have no real account: any code but 000000 is accepted, as in student registration.
-    const { ok, data } = simulated ? { ok: digits !== '000000', data: { detail: 'That code is incorrect.' } } : await post('/api/auth/verify-2fa', { email, code: digits });
+    const { ok, data } = simulated ? { ok: digits !== '000000', data: { detail: 'That code is incorrect.' } } : await post('/api/auth/verify-2fa', { email, code: digits, audience, institution: institution.code });
     if (!ok) {
       setLoading(false);
       setError(data.detail || 'That code is incorrect.');
@@ -189,7 +194,7 @@ function VerifyStep({ audience, institution, email, password, simulated }: { aud
 
   const resend = async () => {
     if (simulated) return;
-    const { ok, data } = await post('/api/auth/login', { email, password });
+    const { ok, data } = await post('/api/auth/login', { email, password, institution: institution.code });
     if (!ok) setError(data.detail || 'We couldn’t send a new code. Please try again.');
   };
 

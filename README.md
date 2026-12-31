@@ -121,14 +121,39 @@ Put these in `.env.local`. All are optional in development.
 | Variable | Purpose |
 | --- | --- |
 | `NEXT_PUBLIC_APP_DOMAIN` | Main domain, such as `clearus.tech`. Turns on school subdomains. |
-| `NEXT_PUBLIC_API_DOMAIN` | API domain. Each school's API is at `<school>-api.<domain>`. |
+| `NEXT_PUBLIC_API_DOMAIN` | API domain. Each school's API is at `<school>-<label>.<domain>`. |
+| `NEXT_PUBLIC_API_LABEL` | API label, `api` by default. Set to `staging-api` on staging, for `futo-staging-api.clearus.tech`. |
+| `NEXT_PUBLIC_DEMO_MODE` | `false` turns demo mode off, so the site uses the real API. On by default. |
+| `VISITOR_ADDRESS_SECRET` | Secret shared with the API, for signing the visitor's address. Server only: never add `NEXT_PUBLIC_`. Without it, no address is sent. See [Visitor address](#visitor-address). |
 | `NEXT_PUBLIC_API_BASE_URL` | API address to use when no school is known. |
 | `NEXT_PUBLIC_DEV_MODE` | `true` or `false` to force simulated responses on or off. Has no effect while demo mode is on. |
 
 ### Demo mode
 
 > [!WARNING]
-> `TEMPORARY_PRESENTATION_DEMO_MODE` in [`lib/mode.ts`](lib/mode.ts) is currently `true`. It opens the dashboards without signing in, in production too. Set it to `false` before real users sign in.
+> `TEMPORARY_PRESENTATION_DEMO_MODE` in [`lib/mode.ts`](lib/mode.ts) is on unless `NEXT_PUBLIC_DEMO_MODE` is `false`. It opens the dashboards without signing in, in production too. Turn it off before real users sign in.
+
+### Deployments
+
+| Branch | Site | Demo mode | API |
+| --- | --- | --- | --- |
+| `prod` | `clearus.tech` | Set by the team | `api` label |
+| `staging` | `staging.clearus.tech` | Off | `staging-api` label |
+| `main` | None. Pull requests merge here | | |
+
+The staging branch needs its own values in Vercel, set for that branch only:
+
+```bash
+NEXT_PUBLIC_APP_DOMAIN=staging.clearus.tech
+NEXT_PUBLIC_API_DOMAIN=clearus.tech
+NEXT_PUBLIC_API_LABEL=staging-api
+NEXT_PUBLIC_API_BASE_URL=https://staging-api.clearus.tech
+NEXT_PUBLIC_DEMO_MODE=false
+```
+
+Schools have their own subdomain, so Vercel needs `staging.clearus.tech` and `*.staging.clearus.tech` on the `staging` branch. These values are built into the site: redeploy after changing one. Search engines are kept off every site except `clearus.tech`.
+
+**To release:** open a pull request from `main` into `staging` and test it there. Then open one from `staging` into `prod`. Merge both with a merge commit, so the branches keep the same history.
 
 ### Scripts
 
@@ -209,6 +234,30 @@ sequenceDiagram
 
 Students sign in at `/auth/[code]` and staff at `/auth/[code]/staff`. Both use the same steps and components.
 
+### Links from emails
+
+On a school's subdomain these addresses open one thing. Someone who has to sign in first is taken there afterwards.
+
+| Address | Opens |
+| --- | --- |
+| `/clearances/{session_id}` | A student's own clearance |
+| `/clearances/{session_id}/steps/{step_id}` | One step of it |
+| `/staff/clearances/{session_id}` | A student's clearance, for the officer or admin |
+| `/staff/clearances/{session_id}/steps/{step_id}` | One step of it |
+| `/staff/units/{unit_id}` | A unit, for admins |
+
+### Visitor address
+
+The API sees this app's address, not the visitor's. With `VISITOR_ADDRESS_SECRET` set, each request made for a visitor carries:
+
+| Header | Value |
+| --- | --- |
+| `X-Visitor-Address` | The visitor's IPv4 or IPv6 address |
+| `X-Visitor-Timestamp` | Unix time in seconds |
+| `X-Visitor-Signature` | HMAC-SHA256 of `{timestamp}.{address}` with the secret, in hex |
+
+The API should use the address only when the signature matches and the timestamp is a few minutes old at most. The address comes from `x-real-ip`, which Vercel sets. Do not set the secret on a host that lets visitors send that header themselves.
+
 ### Getting an account
 
 ```mermaid
@@ -218,8 +267,8 @@ flowchart LR
     Invite["Invite link"] --> Pass3["Password"] --> Code3["Emailed code"] --> Dash(["Dashboard"])
 ```
 
-- **Registration:** students choose school email or matric number.
-- **Invites:** staff and students added by the school set a password from the link in their email.
+- **Registration:** students choose school email or matric number. The diagram shows the designed order. With demo mode off, the emailed code always comes last, because the API only sends it once the account exists.
+- **Invites:** staff set a password from the link in their email, then sign in. Students added by the school register, unless demo mode is on.
 
 ### How a page is built
 
@@ -265,15 +314,17 @@ proxy.ts          School subdomain routing
 
 | Area | Status |
 | --- | --- |
-| Sign in, verification code, sessions | API calls in place |
-| Registration by school email | Needs an API call that sends a code before the account exists |
-| Registration by matric number | Needs a student lookup in the API. Only the sample student has a record |
-| Student profile, password change, document upload | API calls in place, with demo fallbacks |
-| Student clearances, timeline and notifications | Sample data |
-| Officer and admin workspaces, clearance builder | Sample data; changes are not saved |
-| Staff and student invites | Waiting for the API. Connect in [`lib/invites.ts`](lib/invites.ts) |
-| Password reset by emailed link | Waiting for the API. Connect in [`lib/passwordReset.ts`](lib/passwordReset.ts) |
-| School directory | Waiting for the API. Empty in production. Connect in [`lib/schools.ts`](lib/schools.ts) |
+| Sign in, verification code, renewal, sign out | Connected |
+| Registration by school email | Connected. The API emails the code after the account exists, so with demo mode off it comes last, and the form also asks for a matric number |
+| Registration by matric number | Connected. The API does not return the student's name or department, so they type them in |
+| Student portal | Connected: clearances, steps, uploads, vault, search, notifications, phone, email and password |
+| Officer workspace | Connected: dashboard, queue, reviews, processes, students, reminders, activity and settings |
+| Admin workspace | Connected: dashboard, queue, units, officers, students, list upload, invitations and audit log |
+| Clearance builder | Connected. The API has no drafts or versions of a published clearance, so publishing saves straight away. Once students begin a clearance only new steps can be added |
+| Invites | Connected for staff and students, in [`lib/invites.ts`](lib/invites.ts). Links need `uid` and `token`. Only a Registry admin can send a new link |
+| Password reset | Connected with an emailed 6-digit code. The emailed link in the design only works in demo mode |
+| School directory | Connected, in [`lib/schools.ts`](lib/schools.ts). A school also needs an entry in [`data/institution.tsx`](data/institution.tsx) before its pages open |
+| Not in the API yet | Certificates, messages to officers, deadline extensions, school requests, sign-out of other devices |
 | Emails | Templates ready for the backend. See [`emails/README.md`](emails/README.md) |
 
 ## Contributing

@@ -7,6 +7,7 @@ import { useStudentPortal } from '@/components/dashboard/student/shared/StudentP
 import { ActionButton, cx, DashedEdge, EmptyPanel, FilterChips, FOCUS, PageHeading, SearchBox, StatusBadge, StudentPage } from '@/components/dashboard/student/shared/StudentUI';
 import { documentName, formatBytes, uploadedDay, VAULT_LIMIT_BYTES, type VaultDocument } from '@/data/studentVault';
 import { downloadVaultAsset } from '@/lib/api';
+import { saveFile } from '@/lib/live/api';
 
 type Filter = 'all' | 'in_review' | 'approved';
 
@@ -43,7 +44,11 @@ const NOTE = 'truncate text-[14px] leading-[14px] text-[#5E7165]';
 const GHOST = 'flex h-9 cursor-pointer items-center gap-2 rounded-xl px-2.5 text-[14px] font-semibold leading-5 text-[#15803D] transition-colors hover:bg-[#F0FDF4]';
 
 function DocumentCard({ document }: { document: VaultDocument }) {
-  const { openDialog } = useStudentPortal();
+  const { live, openDialog, showToast } = useStudentPortal();
+  const download = () => {
+    if (!live) return downloadVaultAsset(document.id, document.fileName);
+    saveFile(document.id, document.fileName, document.url).catch(() => showToast({ tone: 'error', title: 'Download failed', body: 'Check your connection and try again.' }));
+  };
   return (
     <article className="flex min-h-[258px] flex-col rounded-xl border border-[#E2EBE5] bg-white p-[19px] pb-[11px]">
       <div className="flex items-center justify-between">
@@ -67,7 +72,7 @@ function DocumentCard({ document }: { document: VaultDocument }) {
           <Icon name="eye" size={18} />
           Preview
         </button>
-        <button type="button" className={cx(GHOST, FOCUS)} onClick={() => downloadVaultAsset(document.id, document.fileName)}>
+        <button type="button" className={cx(GHOST, FOCUS)} onClick={download}>
           <Icon name="download" size={18} />
           Download
         </button>
@@ -125,7 +130,8 @@ function DropCard() {
 }
 
 export default function DocumentVaultContent() {
-  const { documents, openDialog } = useStudentPortal();
+  const { live, documents, openDialog } = useStudentPortal();
+  const limit = live?.quotaBytes || VAULT_LIMIT_BYTES;
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
 
@@ -174,9 +180,9 @@ export default function DocumentVaultContent() {
         <VaultStat icon={<Icon name="cloud" size={16} />} label="Storage used" info="Space your files take up in the vault">
           <p className={cx(VALUE, 'text-[#13241A]')}>{formatBytes(used)}</p>
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#E2EBE5]">
-            <div style={{ width: `${Math.max(2, (used / VAULT_LIMIT_BYTES) * 100)}%` }} className="h-full rounded-full bg-[#16A34A] transition-[width] duration-500" />
+            <div style={{ width: `${Math.max(2, Math.min(100, (used / limit) * 100))}%` }} className="h-full rounded-full bg-[#16A34A] transition-[width] duration-500" />
           </div>
-          <p className={cx(NOTE, 'mt-1.5')}>of 20 MB available</p>
+          <p className={cx(NOTE, 'mt-1.5')}>of {formatBytes(limit).replace('.0', '')} available</p>
         </VaultStat>
       </div>
 

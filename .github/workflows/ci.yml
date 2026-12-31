@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, staging, prod]
   pull_request:
-    branches: [main]
+    branches: [main, staging, prod]
 
 # Cancel in-progress runs for the same branch/PR when new commits are pushed
 concurrency:

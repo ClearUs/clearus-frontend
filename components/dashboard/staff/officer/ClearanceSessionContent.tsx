@@ -3,8 +3,8 @@
 import React from 'react';
 import { Lock18Icon } from '@/components/dashboard/staff/shared/StaffIcons';
 import { Button, Card, CardTitle, Chip, PageBody } from '@/components/dashboard/staff/shared/StaffUI';
-import { BackLink, STEP_TEXT, StepDot, StudentHeader, clearanceChip } from '@/components/dashboard/staff/officer/StepParts';
-import { CLEARANCE_NAME, STEP_STATUS_LABEL, type ClearanceStep, type Reviewer, type StudentRecord, type Submission } from '@/data/staffOfficer';
+import { BackLink, STEP_TEXT, StepDot, StudentHeader, clearanceChip, inSentence } from '@/components/dashboard/staff/officer/StepParts';
+import { STEP_STATUS_LABEL, clearanceNameOf, type ClearanceStep, type Reviewer, type StudentRecord, type Submission } from '@/data/staffOfficer';
 
 interface ClearanceSessionContentProps {
   profile: Reviewer;
@@ -18,9 +18,11 @@ interface ClearanceSessionContentProps {
 }
 
 function stepDetail(step: ClearanceStep) {
-  if (step.status === 'approved') return `${step.fileName} · Approved ${step.decided}`;
-  if (step.status === 'returned') return `${step.fileName} · Returned ${step.decided}`;
-  if (step.status === 'in_review') return `${step.fileName} · ${step.fileSize} · Submitted ${step.submitted?.toLowerCase()}`;
+  // A step an officer only signs has no file.
+  const line = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(' · ');
+  if (step.status === 'approved') return line(step.fileName, `Approved ${step.decided}`);
+  if (step.status === 'returned') return line(step.fileName, `Returned ${step.decided}`);
+  if (step.status === 'in_review') return line(step.fileName, step.fileSize, `Submitted ${inSentence(step.submitted)}`);
   return 'Not submitted yet';
 }
 
@@ -53,7 +55,7 @@ export default function ClearanceSessionContent({ profile, oversightUnit, studen
         <Card className="min-w-0 flex-1 overflow-hidden">
           <div className="flex items-center justify-between gap-3 border-b border-[#E2EBE5] p-[18px]">
             <div className="flex flex-col gap-0.5">
-              <h2 className="font-jakarta text-[16px] font-bold leading-5 text-[#13241A]">{CLEARANCE_NAME[profile.clearanceId]}</h2>
+              <h2 className="font-jakarta text-[16px] font-bold leading-5 text-[#13241A]">{clearanceNameOf(profile, submission)}</h2>
               <p className="text-[12px] leading-[15px] text-[#5E7165]">Reviewing officer: {profile.name}</p>
             </div>
             <Chip tone={chip.tone}>{chip.label}</Chip>

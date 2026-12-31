@@ -11,7 +11,7 @@ export async function GET() {
   }
 
   try {
-    await verifyToken(access);
+    await verifyToken(access, store.get('cu_tenant')?.value);
     return Response.json({ authenticated: true, email });
   } catch {
     return Response.json({ authenticated: false }, { status: 401 });

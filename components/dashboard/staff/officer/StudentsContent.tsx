@@ -13,11 +13,12 @@ import {
   historyFor,
   type Reviewer,
   type StudentRecord,
+  type StudentClearance,
   type StudentStatus,
   type Submission,
 } from '@/data/staffOfficer';
 
-const PAGE_SIZE = 8;
+export const STUDENTS_PAGE_SIZE = 8;
 
 const COLUMNS = [
   { label: 'Student', width: 260 },
@@ -44,12 +45,21 @@ interface StudentsContentProps {
   onView: (id: string) => void;
 }
 
-export default function StudentsContent({ eyebrow, subtitle, actions, lightEyebrow, students, initialQuery, onView }: StudentsContentProps) {
-  const [query, setQuery] = useState(initialQuery);
-  const [department, setDepartment] = useState('all');
-  const [level, setLevel] = useState('all');
-  const [status, setStatus] = useState<StudentStatus | 'all'>('all');
-  const [page, setPage] = useState(0);
+export interface StudentFilters {
+  query: string;
+  /** A department's name or id, or "all". */
+  department: string;
+  level: string;
+  status: StudentStatus | 'all';
+  page: number;
+}
+
+export const ALL_STUDENTS: StudentFilters = { query: '', department: 'all', level: 'all', status: 'all', page: 0 };
+
+/** The sample list: every student is here, so it is filtered on the page. */
+export default function StudentsContent({ students, initialQuery, ...view }: StudentsContentProps) {
+  const [filters, setFilters] = useState({ ...ALL_STUDENTS, query: initialQuery });
+  const { query, department, level, status, page } = filters;
 
   const rows = matchStudents(students, query).filter(
     (student) =>
@@ -58,18 +68,33 @@ export default function StudentsContent({ eyebrow, subtitle, actions, lightEyebr
       (status === 'all' || student.status === status)
   );
 
-  const change = <T,>(setter: (value: T) => void) => (value: T) => {
-    setter(value);
-    setPage(0);
-  };
+  return (
+    <StudentsView
+      {...view}
+      filters={filters}
+      onFilters={setFilters}
+      departments={DEPARTMENTS.map((name) => ({ value: name, label: name }))}
+      levels={['400', '500']}
+      rows={rows.slice(page * STUDENTS_PAGE_SIZE, (page + 1) * STUDENTS_PAGE_SIZE)}
+      total={rows.length}
+    />
+  );
+}
 
-  const clear = () => {
-    setQuery('');
-    setDepartment('all');
-    setLevel('all');
-    setStatus('all');
-    setPage(0);
-  };
+interface StudentsViewProps extends Omit<StudentsContentProps, 'students' | 'initialQuery'> {
+  filters: StudentFilters;
+  onFilters: (filters: StudentFilters) => void;
+  departments: { value: string; label: string }[];
+  levels: string[];
+  rows: StudentRecord[];
+  total: number;
+  /** New rows are on their way. */
+  busy?: boolean;
+}
+
+export function StudentsView({ eyebrow, subtitle, actions, lightEyebrow, onView, filters, onFilters, departments, levels, rows, total, busy }: StudentsViewProps) {
+  const { query, department, level, status, page } = filters;
+  const change = (next: Partial<StudentFilters>) => onFilters({ ...filters, page: 0, ...next });
 
   return (
     <PageBody inset="wide" className="gap-6">
@@ -86,25 +111,24 @@ export default function StudentsContent({ eyebrow, subtitle, actions, lightEyebr
               type="search"
               value={query}
               placeholder="Search name or matric number"
-              onChange={(event) => change(setQuery)(event.target.value)}
+              onChange={(event) => change({ query: event.target.value })}
               className="w-full min-w-0 bg-transparent text-[14px] font-medium leading-[22px] text-[#13241A] caret-[#15803D] outline-none placeholder:font-normal placeholder:text-[#8A9A90] [&::-webkit-search-cancel-button]:hidden"
             />
           </label>
-          <Select label="Department" value={department} onChange={change(setDepartment)} options={[{ value: 'all', label: 'All departments' }, ...DEPARTMENTS.map((name) => ({ value: name, label: name }))]} />
+          <Select label="Department" value={department} onChange={(value) => change({ department: value })} options={[{ value: 'all', label: 'All departments' }, ...departments]} />
           <Select
             label="Level"
             value={level}
-            onChange={change(setLevel)}
+            onChange={(value) => change({ level: value })}
             options={[
               { value: 'all', label: 'All levels' },
-              { value: '400', label: '400' },
-              { value: '500', label: '500' },
+              ...levels.map((value) => ({ value, label: value })),
             ]}
           />
           <Select
             label="Status"
             value={status}
-            onChange={change(setStatus)}
+            onChange={(value) => change({ status: value })}
             options={[
               { value: 'all', label: 'All statuses' },
               ...(Object.keys(STUDENT_STATUS_CHIP) as StudentStatus[]).map((value) => ({ value, label: STUDENT_STATUS_CHIP[value].label })),
@@ -112,7 +136,7 @@ export default function StudentsContent({ eyebrow, subtitle, actions, lightEyebr
           />
         </div>
 
-        <Card className="overflow-hidden">
+        <Card className={`overflow-hidden transition-opacity ${busy ? 'opacity-60' : ''}`}>
           {rows.length === 0 ? (
             <div className="flex flex-col items-center gap-3.5 px-5 py-20 text-center">
               <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[#F0FDF4]">
@@ -124,14 +148,14 @@ export default function StudentsContent({ eyebrow, subtitle, actions, lightEyebr
               <p className="max-w-[440px] text-[15px] leading-[22px] text-[#5E7165]">
                 Check the spelling or try the matric number. Students only appear here after they register or are added from your list.
               </p>
-              <Button variant="outline" onClick={clear}>
+              <Button variant="outline" onClick={() => onFilters(ALL_STUDENTS)}>
                 Clear search
               </Button>
             </div>
           ) : (
             <>
               <Table label="Students" columns={COLUMNS}>
-                {rows.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map((student) => {
+                {rows.map((student) => {
                   const chip = STUDENT_STATUS_CHIP[student.status];
                   return (
                     <TableRow key={student.id} columns={COLUMNS} className="h-[65px]">
@@ -144,7 +168,7 @@ export default function StudentsContent({ eyebrow, subtitle, actions, lightEyebr
                       </Cell>
                       <Cell className="gap-2">
                         <span aria-hidden="true" className="h-2 w-[60px] overflow-hidden rounded-full bg-[#DCFCE7]">
-                          <span style={{ width: Math.max(2, (student.done / student.total) * 60) }} className="block h-full rounded-full bg-[#16A34A]" />
+                          <span style={{ width: Math.max(2, (student.total ? student.done / student.total : 0) * 60) }} className="block h-full rounded-full bg-[#16A34A]" />
                         </span>
                         <span className="text-[12px] leading-[15px] text-[#33463A]">
                           {student.done} of {student.total}
@@ -162,7 +186,7 @@ export default function StudentsContent({ eyebrow, subtitle, actions, lightEyebr
                   );
                 })}
               </Table>
-              <Pager page={page} pageSize={PAGE_SIZE} total={rows.length} noun="students" onPage={setPage} />
+              <Pager page={page} pageSize={STUDENTS_PAGE_SIZE} total={total} noun="students" onPage={(next) => change({ page: next })} />
             </>
           )}
         </Card>
@@ -181,18 +205,28 @@ interface StudentDetailContentProps {
   submission?: Submission;
   reminded: boolean;
   onBack: () => void;
-  onOpenClearance: () => void;
-  onReview: (stepId: string) => void;
+  onOpenClearance: (clearance: StudentClearance) => void;
+  onReview: (stepId: string, clearance: StudentClearance) => void;
   onRemind: () => void;
+  /** A real student's record, read from the API. */
+  detail?: {
+    clearances: StudentClearance[];
+    history: { id: string; title: string; detail: string }[];
+    reminder: { title: string; body: string; openSteps: number; canSend: boolean };
+  };
+  busy?: boolean;
+  /** Shown beside "Send reminder". */
+  actions?: React.ReactNode;
 }
 
-export function StudentDetailContent({ profile, viewOnly, student, submission, reminded, onBack, onOpenClearance, onReview, onRemind }: StudentDetailContentProps) {
+export function StudentDetailContent({ profile, viewOnly, student, submission, reminded, onBack, onOpenClearance, onReview, onRemind, detail, busy, actions }: StudentDetailContentProps) {
   const [reminderOpen, setReminderOpen] = useState(false);
-  const clearances = clearancesFor(student, profile, submission);
+  const clearances = detail?.clearances ?? clearancesFor(student, profile, submission);
   const steps = clearances.flatMap((clearance) => clearance.steps);
   const isOpen = (step: { status: string }) => step.status !== 'approved';
-  const openSteps = steps.filter(isOpen).length;
-  const history = historyFor(student, profile, submission);
+  const openSteps = detail?.reminder.openSteps ?? steps.filter(isOpen).length;
+  const canRemind = detail ? detail.reminder.canSend : !reminded && openSteps > 0;
+  const history = detail?.history ?? historyFor(student, profile, submission).map((event) => ({ id: event.title, ...event }));
 
   return (
     <PageBody inset="wide" className="gap-6">
@@ -201,9 +235,12 @@ export function StudentDetailContent({ profile, viewOnly, student, submission, r
         student={student}
         chip={clearanceChip(steps)}
         action={
-          <Button variant="outline" disabled={reminded || openSteps === 0} title={reminded ? 'Already reminded in the last 24 hours' : undefined} onClick={() => setReminderOpen(true)}>
-            Send reminder
-          </Button>
+          <div className="flex flex-wrap gap-3">
+            {actions}
+            <Button variant="outline" disabled={!canRemind || busy} title={reminded ? 'Already reminded in the last 24 hours' : undefined} onClick={() => setReminderOpen(true)}>
+              Send reminder
+            </Button>
+          </div>
         }
       />
 
@@ -211,7 +248,7 @@ export function StudentDetailContent({ profile, viewOnly, student, submission, r
         <div className="flex min-w-0 flex-1 flex-col gap-4">
           <h2 className="font-jakarta text-[20px] font-bold leading-[25px] text-[#13241A]">Clearances</h2>
           {clearances.map((clearance) => {
-            const own = clearance.id === profile.clearanceId;
+            const own = clearance.own ?? clearance.id === profile.clearanceId;
             const chip = clearanceChip(clearance.steps);
             const needsReview = own && clearance.steps.some((step) => step.status === 'in_review');
             return (
@@ -224,7 +261,7 @@ export function StudentDetailContent({ profile, viewOnly, student, submission, r
                   <div className="flex items-center gap-3">
                     <Chip tone={chip.tone}>{chip.label}</Chip>
                     {needsReview && (
-                      <Button variant="outline" onClick={onOpenClearance}>
+                      <Button variant="outline" onClick={() => onOpenClearance(clearance)}>
                         {viewOnly ? 'View clearance' : 'Review clearance'}
                       </Button>
                     )}
@@ -238,7 +275,7 @@ export function StudentDetailContent({ profile, viewOnly, student, submission, r
                       <span className="min-w-0 flex-1 text-[14px] font-medium leading-[17px] text-[#13241A]">{step.title}</span>
                       <span className={`shrink-0 text-[13px] leading-4 ${STEP_TEXT[step.status]}`}>{STEP_STATUS_LABEL[step.status]}</span>
                       {canReview && (
-                        <Button variant="outline" onClick={() => onReview(step.id)}>
+                        <Button variant="outline" onClick={() => onReview(step.id, clearance)}>
                           {viewOnly ? 'View' : 'Review'}
                         </Button>
                       )}
@@ -254,7 +291,7 @@ export function StudentDetailContent({ profile, viewOnly, student, submission, r
           <Card className="flex flex-col gap-3.5 p-5">
             <CardTitle>History</CardTitle>
             {history.map((event) => (
-              <div key={event.title} className="flex gap-3">
+              <div key={event.id} className="flex gap-3">
                 <span aria-hidden="true" className="mt-[5px] h-2 w-2 shrink-0 rounded-full bg-[#16A34A]" />
                 <div className="flex flex-col gap-px">
                   <p className="text-[13px] font-medium leading-4 text-[#13241A]">{event.title}</p>
@@ -276,6 +313,8 @@ export function StudentDetailContent({ profile, viewOnly, student, submission, r
         open={reminderOpen}
         student={student}
         openSteps={openSteps}
+        preview={detail?.reminder}
+        busy={busy}
         clearanceNames={clearances.filter((clearance) => clearance.steps.some(isOpen)).map((clearance) => clearance.name)}
         onClose={() => setReminderOpen(false)}
         onSend={() => {

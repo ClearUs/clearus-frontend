@@ -5,35 +5,41 @@ import { FILE_TYPES, FileProblem, fileProblems } from '@/components/dashboard/st
 import { useStudentPortal, timeStamp } from '@/components/dashboard/student/shared/StudentPortal';
 import { ActionButton, ConfirmDialog, RoundMark } from '@/components/dashboard/student/shared/StudentUI';
 import { formatBytes, type VaultDocument } from '@/data/studentVault';
-import { clientSubmitClearanceStep, uploadVaultAsset } from '@/lib/api';
+import { uploadVaultAsset } from '@/lib/api';
+import { reasonOf } from '@/lib/live/api';
 
 export default function DocumentReplaceModal({ document }: { document: VaultDocument }) {
-  const { clearances, addDocument, removeDocument, submitStep, closeDialog, showToast } = useStudentPortal();
+  const { live, clearances, addDocument, removeDocument, submitStep, closeDialog, showToast } = useStudentPortal();
   const input = useRef<HTMLInputElement>(null);
   const [problems, setProblems] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
 
+  const target = clearances.flatMap((item) => item.steps).find((step) => step.documentId === document.id);
   const replace = async (file: File) => {
-    const found = fileProblems(file);
+    const found = fileProblems(file, { accepts: target?.accepts, maxBytes: target?.maxBytes });
     setProblems(found);
     if (found.length > 0) return;
     setBusy(true);
     try {
-      const asset = await uploadVaultAsset(file);
+      if (live) {
+        await live.replace(document, file);
+        closeDialog();
+        return showToast({ tone: 'success', title: 'Document uploaded', body: `${file.name} was sent for review.` });
+      }
+      const asset = await uploadVaultAsset();
       const type = (file.name.split('.').pop() ?? '').toUpperCase().replace('JPEG', 'JPG');
       const clearance = clearances.find((item) => item.steps.some((step) => step.fileName === document.fileName && step.status !== 'closed'));
       const step = clearance?.steps.find((item) => item.fileName === document.fileName && item.status !== 'closed');
       if (clearance && step) {
-        await clientSubmitClearanceStep(step.id, asset.id);
         submitStep({ clearanceId: clearance.id, stepId: step.id, fileName: file.name, type, size: formatBytes(file.size) });
       }
       removeDocument(document.id);
       addDocument({ ...document, id: asset.id, title: undefined, fileName: file.name, type, size: formatBytes(file.size), sizeBytes: file.size, uploadedAt: timeStamp(), status: 'in_review' });
       closeDialog();
       showToast({ tone: 'success', title: 'Document uploaded', body: `${file.name} was sent for review.` });
-    } catch {
+    } catch (error) {
       setBusy(false);
-      showToast({ tone: 'error', title: 'Upload failed', body: 'Check your connection and try again.' });
+      showToast({ tone: 'error', title: 'Upload failed', body: reasonOf(error) });
     }
   };
 

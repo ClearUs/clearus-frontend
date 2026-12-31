@@ -3,8 +3,9 @@
 import React, { useState } from 'react';
 import { Check12Icon, File20Icon, Lock14DocIcon } from '@/components/dashboard/staff/shared/StaffIcons';
 import { Avatar, Button, Card, Chip, PageBody } from '@/components/dashboard/staff/shared/StaffUI';
-import { BackLink, STEP_TEXT } from '@/components/dashboard/staff/officer/StepParts';
-import { CLEARANCE_NAME, SESSION_LABEL, STEP_STATUS_LABEL, checklistFor, type ClearanceStep, type Reviewer, type StudentRecord, type Submission } from '@/data/staffOfficer';
+import StoredFile from '@/components/dashboard/StoredFile';
+import { BackLink, STEP_TEXT, inSentence } from '@/components/dashboard/staff/officer/StepParts';
+import { SESSION_LABEL, STEP_STATUS_LABEL, checklistFor, clearanceNameOf, type ClearanceStep, type Reviewer, type StudentRecord, type Submission } from '@/data/staffOfficer';
 
 interface ReviewSubmissionContentProps {
   profile: Reviewer;
@@ -16,27 +17,32 @@ interface ReviewSubmissionContentProps {
   onBack: () => void;
   onApprove?: () => void;
   onReturn?: () => void;
+  /** Real submissions: saves the student's file. */
+  onDownload?: () => void;
+  /** A decision is being saved. */
+  busy?: boolean;
 }
 
 const CARD_TITLE = 'font-jakarta text-[16px] font-bold leading-5 text-[#13241A]';
 
 const STATUS_TONE = { approved: 'outline', in_review: 'outline', returned: 'danger', not_started: 'neutral' } as const;
 
-export default function ReviewSubmissionContent({ profile, oversightUnit, student, submission, step, onBack, onApprove, onReturn }: ReviewSubmissionContentProps) {
+export default function ReviewSubmissionContent({ profile, oversightUnit, student, submission, step, onBack, onApprove, onReturn, onDownload, busy }: ReviewSubmissionContentProps) {
   const [zoomed, setZoomed] = useState(false);
   const [checked, setChecked] = useState<string[]>([]);
 
   const signOff = step.kind === 'signoff';
-  const clearance = CLEARANCE_NAME[profile.clearanceId];
-  const submitted = (step.submitted ?? step.decided ?? '').toLowerCase();
+  const clearance = clearanceNameOf(profile, submission);
+  const submitted = inSentence(step.submitted ?? step.decided);
+  const hasFile = !onDownload || !!step.asset;
   const badge = <Chip tone={STATUS_TONE[step.status]} className={step.status === 'returned' ? '' : 'h-[26px]!'}>{STEP_STATUS_LABEL[step.status]}</Chip>;
 
   const downloadButton = (
     <Button
       variant="outline"
-      aria-disabled={!step.fileUrl}
-      title={step.fileUrl ? undefined : 'This is a sample document, so there is no file to download'}
-      onClick={() => step.fileUrl && window.open(step.fileUrl, '_blank', 'noopener')}
+      aria-disabled={!step.fileUrl && !step.asset}
+      title={step.fileUrl || step.asset ? undefined : 'This is a sample document, so there is no file to download'}
+      onClick={() => (step.asset ? onDownload?.() : step.fileUrl && window.open(step.fileUrl, '_blank', 'noopener'))}
     >
       Download
     </Button>
@@ -66,29 +72,30 @@ export default function ReviewSubmissionContent({ profile, oversightUnit, studen
             <div className="flex min-w-0 items-center gap-2.5">
               <File20Icon className="shrink-0" />
               <div className="flex min-w-0 flex-col gap-px">
-                <p className="truncate text-[14px] font-semibold leading-[17px] text-[#13241A]">{step.fileName}</p>
+                <p className="truncate text-[14px] font-semibold leading-[17px] text-[#13241A]">{step.fileName ?? 'No file for this step'}</p>
                 <p className="text-[12px] leading-[15px] text-[#5E7165]">
-                  PDF · {step.fileSize} · {signOff ? 'Filled in and signed by the student' : `Uploaded ${submitted}`}
+                  {hasFile ? `${step.asset?.type ?? 'PDF'} · ${step.fileSize} · ${signOff ? 'Filled in and signed by the student' : `Uploaded ${submitted}`}` : 'The student asks for your sign-off'}
                 </p>
               </div>
             </div>
             <div className="flex gap-2">
-              {!signOff && (
+              {!signOff && hasFile && (
                 <Button variant="outline" aria-pressed={zoomed} onClick={() => setZoomed(!zoomed)}>
                   Zoom
                 </Button>
               )}
-              {downloadButton}
+              {hasFile && downloadButton}
             </div>
           </div>
 
-          <div className="h-[616px] overflow-auto bg-[#F7FBF8] p-3 sm:p-7">
-            <div style={{ zoom: zoomed ? 1.4 : 1 }} className="mx-auto h-[560px] w-full max-w-[480px]">
-              {signOff ? <SignOffPage student={student} /> : <ReceiptPage student={student} step={step} />}
-            </div>
+          <div className={`overflow-auto bg-[#F7FBF8] p-3 sm:p-7 ${hasFile ? 'h-[616px]' : ''}`}>
+            {!hasFile && <p className="py-10 text-center text-[13px] leading-5 text-[#5E7165]">There is no document to read. Check your own records before you sign off.</p>}
+            {hasFile && <div style={{ zoom: zoomed ? 1.4 : 1 }} className="mx-auto h-[560px] w-full max-w-[480px]">
+              {step.asset ? <StoredFile key={step.asset.id} id={step.asset.id} url={step.asset.previewUrl} name={step.asset.name} type={step.asset.type} className="h-[560px] w-full rounded-lg border border-[#E2EBE5] bg-white" /> : signOff ? <SignOffPage student={student} /> : <ReceiptPage student={student} step={step} />}
+            </div>}
           </div>
 
-          {!signOff && (
+          {!signOff && hasFile && (
             <div className="flex min-h-11 items-center gap-2 border-t border-[#E2EBE5] px-5 py-3.5">
               <Lock14DocIcon className="shrink-0" />
               <p className="text-[12px] leading-[15px] text-[#5E7165]">Viewing a copy. The student’s original stays in their vault.</p>
@@ -104,7 +111,7 @@ export default function ReviewSubmissionContent({ profile, oversightUnit, studen
                 <h2 className={CARD_TITLE}>{student.name}</h2>
                 <p className="text-[13px] leading-4 text-[#5E7165]">
                   {student.matric}
-                  {signOff && ` · ${student.level} level`}
+                  {signOff && student.level > 0 && ` · ${student.level} level`}
                 </p>
               </div>
             </div>
@@ -112,8 +119,8 @@ export default function ReviewSubmissionContent({ profile, oversightUnit, studen
               [
                 ['Faculty', student.faculty],
                 ['Department', student.department],
-                ['Level', `${student.level} level`],
-              ].map(([label, value]) => (
+                ['Level', student.level ? `${student.level} level` : ''],
+              ].filter(([, value]) => value).map(([label, value]) => (
                 <div key={label} className="flex justify-between gap-3 text-[13px] leading-4">
                   <span className="text-[#5E7165]">{label}</span>
                   <span className="text-right font-medium text-[#13241A]">{value}</span>
@@ -123,7 +130,7 @@ export default function ReviewSubmissionContent({ profile, oversightUnit, studen
 
           <Card className="flex flex-col gap-3 p-5">
             <h2 className={CARD_TITLE}>What to check</h2>
-            {checklistFor(step).map((item) => {
+            {(step.checklist ?? checklistFor(step)).map((item) => {
               const on = checked.includes(item);
               return (
                 <label key={item} className="flex cursor-pointer items-start gap-2.5 text-[13px] leading-[19px] text-[#33463A]">
@@ -159,7 +166,7 @@ export default function ReviewSubmissionContent({ profile, oversightUnit, studen
             </Card>
           )}
 
-          {!oversightUnit && step.status === 'in_review' && (
+          {!oversightUnit && step.status === 'in_review' && step.canReview !== false && (
             <Card className="flex flex-col gap-3 border-[#16A34A] p-5">
               <h2 className={CARD_TITLE}>Your decision</h2>
               <p className="text-[13px] leading-[19px] text-[#5E7165]">
@@ -167,8 +174,8 @@ export default function ReviewSubmissionContent({ profile, oversightUnit, studen
                   ? 'Signing off records your name and the time against this step. Return it if anything is missing.'
                   : 'Approve to move the student to their next step. If something is wrong, return it with a reason and the student can resubmit.'}
               </p>
-              <Button onClick={onApprove}>{signOff ? 'Sign off step' : 'Approve step'}</Button>
-              <Button variant="outline" onClick={onReturn}>
+              <Button disabled={busy} onClick={onApprove}>{signOff ? 'Sign off step' : 'Approve step'}</Button>
+              <Button variant="outline" disabled={busy} onClick={onReturn}>
                 Return with reason
               </Button>
             </Card>

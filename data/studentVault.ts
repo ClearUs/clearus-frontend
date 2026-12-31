@@ -16,6 +16,8 @@ export interface VaultDocument {
   pages?: string;
   reviewedBy?: string;
   reviewedAt?: string;
+  /** Where the stored file is, when it comes from the API. */
+  url?: string;
 }
 
 export const documentName = (document: VaultDocument) => document.title ?? document.fileName;
