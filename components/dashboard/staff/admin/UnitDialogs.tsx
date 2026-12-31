@@ -156,7 +156,9 @@ export function RemoveUnitDialog({ unit, onClose, onRemove }: { unit: Unit; onCl
 
   // Clearances students have begun close with the unit; the others have to move first.
   const unstarted = unit.clearances.filter((clearance) => clearance.unfinished === undefined);
-  const closing = unit.clearances.filter((clearance) => clearance.unfinished);
+  // The same test as in removeUnit, so nothing closes without being named here.
+  const closing = unit.clearances.filter((clearance) => clearance.unfinished !== undefined);
+  const affected = closing.reduce((total, clearance) => total + (clearance.unfinished ?? 0), 0);
 
   if (unstarted.length > 0 || count > 0) {
     const many = unstarted.length > 1;
@@ -178,7 +180,7 @@ export function RemoveUnitDialog({ unit, onClose, onRemove }: { unit: Unit; onCl
     <DialogWindow title={`Remove ${unit.name}?`} width={480} top={190} onClose={onClose} icon={<RedIcon><Trash24Icon /></RedIcon>}>
       {closing.length > 0 ? (
         <p className={BODY}>
-          Removing {unit.name} closes {closing.map(({ name, unfinished }) => `${name} (${unfinished} ${unfinished === 1 ? 'student has' : 'students have'} not finished)`).join(' and ')}. Those students are told, and can hand in nothing more. Approved clearances stay approved. This is recorded in the audit log.
+          Removing {unit.name} closes {closing.map(({ name, unfinished }) => `${name} (${unfinished} ${unfinished === 1 ? 'student has' : 'students have'} not finished)`).join(' and ')}. {affected > 0 && (affected === 1 ? 'That student is told, and can hand in nothing more. ' : 'Those students are told, and can hand in nothing more. ')}Approved clearances stay approved. This is recorded in the audit log.
         </p>
       ) : (
         <p className={BODY}>This unit has no clearance waiting on it and no officers. It will be removed from your school. This is recorded in the audit log.</p>
