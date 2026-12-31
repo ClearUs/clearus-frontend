@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { getInstitutionByCode } from '@/data/institution';
 import { PREVIEW_STATES } from '@/lib/authPaths';
 import { TEMPORARY_PRESENTATION_DEMO_MODE } from '@/lib/mode';
+import { portalQuery } from '@/lib/returnTo';
 import PortalSignIn from '@/views/auth/portal-sign-in';
 
 export const metadata: Metadata = { title: 'Staff sign in' };
@@ -15,7 +16,7 @@ interface Props {
 export default async function StaffSignInPage({ params, searchParams }: Props) {
   const institution = getInstitutionByCode((await params).code);
   if (!institution) notFound();
-  const { view, state } = await searchParams;
+  const { view, state, next } = await searchParams;
   const preview = TEMPORARY_PRESENTATION_DEMO_MODE ? PREVIEW_STATES.find((name) => name === state) : undefined;
-  return <PortalSignIn institution={institution} audience="staff" startWithReset={view === 'forgot'} preview={preview} />;
+  return <PortalSignIn institution={institution} audience="staff" startWithReset={view === 'forgot'} preview={preview} next={portalQuery('staff', typeof next === 'string' ? next : undefined)} />;
 }

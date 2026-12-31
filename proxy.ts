@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 
 const APP_DOMAIN = process.env.NEXT_PUBLIC_APP_DOMAIN;
 
+/** Staff addresses about one thing, and the screen that shows it. */
+const STAFF_PAGES: Record<string, string> = { clearances: 'queue', units: 'units' };
+
 function extractTenant(hostname: string): string | null {
   if (!APP_DOMAIN) return null;
 
@@ -21,7 +24,7 @@ function extractTenant(hostname: string): string | null {
 export function proxy(request: NextRequest) {
   const hostname = request.headers.get('host') || '';
   const bareHost = hostname.split(':')[0].toLowerCase();
-  const { pathname } = request.nextUrl;
+  const { pathname, search } = request.nextUrl;
 
   if (
     pathname.startsWith('/api/') ||
@@ -42,21 +45,21 @@ export function proxy(request: NextRequest) {
     if (authMatch) {
       const tenantCode = authMatch[1].toLowerCase();
       const rest = authMatch[2] || '';
-      return NextResponse.redirect(`https://${tenantCode}.${APP_DOMAIN}/auth${rest}`);
+      return NextResponse.redirect(`https://${tenantCode}.${APP_DOMAIN}/auth${rest}${search}`);
     }
 
     const studentMatch = pathname.match(/^\/student\/([a-zA-Z0-9_-]+)(.*)/);
     if (studentMatch) {
       const tenantCode = studentMatch[1].toLowerCase();
       const rest = studentMatch[2] || '';
-      return NextResponse.redirect(`https://${tenantCode}.${APP_DOMAIN}/student${rest}`);
+      return NextResponse.redirect(`https://${tenantCode}.${APP_DOMAIN}/student${rest}${search}`);
     }
 
     const staffMatch = pathname.match(/^\/staff\/([a-zA-Z0-9_-]+)(.*)/);
     if (staffMatch) {
       const tenantCode = staffMatch[1].toLowerCase();
       const rest = staffMatch[2] || '';
-      return NextResponse.redirect(`https://${tenantCode}.${APP_DOMAIN}/staff${rest}`);
+      return NextResponse.redirect(`https://${tenantCode}.${APP_DOMAIN}/staff${rest}${search}`);
     }
 
     return NextResponse.next();
@@ -72,7 +75,7 @@ export function proxy(request: NextRequest) {
   // normalize and redirect to the clean subdomain path (e.g. futo.clearus.tech/auth).
   if (segments.length >= 2 && segments[1].toLowerCase() === tenant.toLowerCase()) {
     const cleanPath = `/${segments[0]}${segments.slice(2).length > 0 ? '/' + segments.slice(2).join('/') : ''}`;
-    return NextResponse.redirect(new URL(cleanPath, request.url));
+    return NextResponse.redirect(new URL(`${cleanPath}${search}`, request.url));
   }
 
   const url = request.nextUrl.clone();
@@ -93,6 +96,13 @@ export function proxy(request: NextRequest) {
     url.pathname = '/student';
     if (segments[1]) url.searchParams.set('clearance', segments[1]);
     if (segments[2] === 'steps' && segments[3]) url.searchParams.set('step', segments[3]);
+    return NextResponse.redirect(url);
+  } else if (segments[0] === 'staff' && STAFF_PAGES[segments[1]] && segments[2]) {
+    // The addresses for staff emails: /staff/clearances/{id}, with /steps/{id} for one step, and /staff/units/{id}.
+    url.pathname = '/staff';
+    url.searchParams.set('view', STAFF_PAGES[segments[1]]);
+    url.searchParams.set('id', segments[2]);
+    if (segments[1] === 'clearances' && segments[3] === 'steps' && segments[4]) url.searchParams.set('step', segments[4]);
     return NextResponse.redirect(url);
   } else if (!['auth', 'student', 'staff'].includes(segments[0])) {
     // Only these pages belong to a school. The rest (privacy, terms) are the same everywhere.

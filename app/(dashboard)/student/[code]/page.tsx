@@ -21,7 +21,7 @@ export default async function StudentDashboardPage({ params, searchParams }: Das
 
   // Server-side role gate: non-student sessions are redirected to their own
   // workspace before any student UI renders.
-  const user = await requireRole(institution.code, 'student');
+  const user = await requireRole(institution.code, 'student', await searchParams);
 
   // Without a student session, demo mode can open every designed situation
   // with `?state=`, for example `?state=returned`.

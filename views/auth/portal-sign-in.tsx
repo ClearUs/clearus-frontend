@@ -17,12 +17,14 @@ interface PortalSignInProps {
   startWithReset?: boolean;
   /** Demo mode only: opens one of the later screens with sample details. */
   preview?: PreviewState;
+  /** The part of the portal a link asked for, already checked. */
+  next?: string;
 }
 
 const attemptsText = (left: unknown, end: string) => (typeof left === 'number' && left > 0 ? ` You have ${left} ${left === 1 ? 'attempt' : 'attempts'} left${end}` : '');
 
 /** Sign-in for one school: password, emailed code, and the way back in when either fails. */
-export default function PortalSignIn({ institution, audience, startWithReset, preview }: PortalSignInProps) {
+export default function PortalSignIn({ institution, audience, startWithReset, preview, next }: PortalSignInProps) {
   const router = useRouter();
   const staff = audience === 'staff';
   const sample = staff ? `n.eze@${staffDomain(institution)}` : `chinedu.okonkwo@${studentDomain(institution.allowedDomains)}`;
@@ -53,9 +55,11 @@ export default function PortalSignIn({ institution, audience, startWithReset, pr
   const openPortal = (role: unknown) => {
     const home = role === 'student' ? 'student' : 'staff';
     const code = institution.code.toLowerCase();
+    // Someone with another role than the link was for starts on their own dashboard.
+    const query = next && home === audience ? `?${next}` : '';
     const appDomain = process.env.NEXT_PUBLIC_APP_DOMAIN;
-    if (appDomain && !preview) window.location.href = `https://${code}.${appDomain}/${home}`;
-    else router.push(`/${home}/${code}`);
+    if (appDomain && !preview) window.location.href = `https://${code}.${appDomain}/${home}${query}`;
+    else router.push(`/${home}/${code}${query}`);
   };
 
   const verify = async (code: string) => {
