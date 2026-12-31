@@ -2,7 +2,7 @@ import { cookies } from 'next/headers';
 import { forbidden, redirect, unauthorized } from 'next/navigation';
 import { getInstitutionByCode } from '@/data/institution';
 import { isDevMode, TEMPORARY_PRESENTATION_DEMO_MODE } from '@/lib/mode';
-import { RETURNING_COOKIE } from '@/lib/sessionCookies';
+import { PROFILE_COOKIE, RETURNING_COOKIE, type SessionProfile } from '@/lib/sessionCookies';
 import type { StaffRole, User } from '@/types';
 
 export type AppRole = User['role'];
@@ -34,6 +34,14 @@ export async function getAccessToken(): Promise<string | null> {
   return store.get('cu_access')?.value ?? null;
 }
 
+async function getSessionProfile(): Promise<SessionProfile> {
+  try {
+    return JSON.parse((await cookies()).get(PROFILE_COOKIE)?.value ?? '{}');
+  } catch {
+    return {};
+  }
+}
+
 export async function getCurrentUser(schoolCode: string): Promise<User | null> {
   const role = await getSessionRole();
   if (!role) return null;
@@ -47,7 +55,8 @@ export async function getCurrentUser(schoolCode: string): Promise<User | null> {
   const fallbackDomain = institution?.allowedDomains[0] ?? 'university.edu.ng';
   const fallbackDept = institution?.departments[0] ?? 'Computer Science';
 
-  const displayName = email ? email.split('@')[0] : undefined;
+  const profile = await getSessionProfile();
+  const displayName = profile.name ?? (email ? email.split('@')[0] : undefined);
 
   // If presentation demo mode is active and user is unauthenticated, supply presentation demo user
   if (TEMPORARY_PRESENTATION_DEMO_MODE && !email && !userId) {
@@ -71,8 +80,9 @@ export async function getCurrentUser(schoolCode: string): Promise<User | null> {
       email: email ?? `student@${fallbackDomain}`,
       role: 'student',
       schoolCode: code,
-      matricNo: `${code}/CS/20/0000`,
-      department: fallbackDept,
+      // The student's record fills these in once it is read.
+      matricNo: profile.matricNo ?? (TEMPORARY_PRESENTATION_DEMO_MODE ? `${code}/CS/20/0000` : ''),
+      department: TEMPORARY_PRESENTATION_DEMO_MODE ? fallbackDept : '',
     };
   }
 
@@ -83,7 +93,7 @@ export async function getCurrentUser(schoolCode: string): Promise<User | null> {
     role: 'staff',
     schoolCode: code,
     staffId: userId ? `STAFF/${code}/${userId.slice(0, 8)}` : `STAFF/${code}/0000`,
-    department: fallbackDept,
+    department: profile.unit ?? (TEMPORARY_PRESENTATION_DEMO_MODE ? fallbackDept : ''),
   };
 }
 

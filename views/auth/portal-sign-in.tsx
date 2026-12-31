@@ -4,7 +4,7 @@ import React, { useCallback, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import AccountLockedView from '@/components/auth/AccountLockedView';
 import AuthShell from '@/components/auth/AuthShell';
-import { ResetRequestView } from '@/components/auth/ResetPasswordView';
+import { NewPasswordView, PasswordUpdatedView, ResetRequestView, sendResetCode } from '@/components/auth/ResetPasswordView';
 import SignInForm from '@/components/auth/SignInForm';
 import TwoFactorView from '@/components/auth/TwoFactorView';
 import { authPath, staffDomain, studentDomain, type Audience, type PreviewState } from '@/lib/authPaths';
@@ -29,17 +29,18 @@ export default function PortalSignIn({ institution, audience, startWithReset, pr
 
   const wrong = useCallback((left?: unknown) => `Incorrect ${staff ? 'email' : 'matric number'} or password.${attemptsText(left, ' before your account is locked for 15 minutes.')}`, [staff]);
 
-  const [view, setView] = useState<'sign-in' | 'code' | 'reset' | 'locked'>(preview?.startsWith('code') ? 'code' : preview === 'locked' ? 'locked' : preview === 'sent' || startWithReset ? 'reset' : 'sign-in');
+  const [view, setView] = useState<'sign-in' | 'code' | 'reset' | 'reset-code' | 'new-password' | 'updated' | 'locked'>(preview?.startsWith('code') ? 'code' : preview === 'locked' ? 'locked' : preview === 'sent' || startWithReset ? 'reset' : 'sign-in');
   const [login, setLogin] = useState({ identifier: preview ? sample : '', password: '', remember: false });
   const [failure, setFailure] = useState<{ message: string; credentials: boolean } | null>(preview === 'wrong' ? { message: wrong(2), credentials: true } : null);
   const [codeError, setCodeError] = useState(preview === 'code-wrong' ? `That code is incorrect.${attemptsText(2, '.')}` : '');
+  const [resetCode, setResetCode] = useState('');
   const [busy, setBusy] = useState(false);
 
   const signIn = async (identifier: string, password: string, remember: boolean) => {
     setBusy(true);
     setFailure(null);
     setLogin({ identifier, password, remember });
-    const { ok, status, data } = await postJson('/api/auth/login', { email: identifier, password });
+    const { ok, status, data } = await postJson('/api/auth/login', { email: identifier, password, institution: institution.code });
     setBusy(false);
     if (ok) {
       setCodeError('');
@@ -61,7 +62,7 @@ export default function PortalSignIn({ institution, audience, startWithReset, pr
     setCodeError('');
     setBusy(true);
     // The sample account has no real code: any but 000000 works, as in registration.
-    const { ok, data }: Pick<PostResult, 'ok' | 'data'> = preview ? { ok: code !== '000000', data: { role: audience, code: 'invalid' } } : await postJson('/api/auth/verify-2fa', { email: login.identifier, code, remember: login.remember });
+    const { ok, data }: Pick<PostResult, 'ok' | 'data'> = preview ? { ok: code !== '000000', data: { role: audience, code: 'invalid' } } : await postJson('/api/auth/verify-2fa', { email: login.identifier, code, remember: login.remember, audience, institution: institution.code });
     if (ok) return openPortal(data.role);
     setBusy(false);
     setCodeError(data.detail || `That code is incorrect.${attemptsText(data.attempts_left, '.')}`);
@@ -70,7 +71,13 @@ export default function PortalSignIn({ institution, audience, startWithReset, pr
   const resend = async () => {
     setCodeError('');
     if (preview) return;
-    const { ok, data } = await postJson('/api/auth/login', { email: login.identifier, password: login.password });
+    const { ok, data } = await postJson('/api/auth/login', { email: login.identifier, password: login.password, institution: institution.code });
+    if (!ok) setCodeError(data.detail || 'We could not send a new code. Please try again.');
+  };
+
+  const resendReset = async () => {
+    setCodeError('');
+    const { ok, data } = await sendResetCode(institution.code, login.identifier);
     if (!ok) setCodeError(data.detail || 'We could not send a new code. Please try again.');
   };
 
@@ -80,7 +87,7 @@ export default function PortalSignIn({ institution, audience, startWithReset, pr
   }, []);
 
   return (
-    <AuthShell institution={institution} panel={staff ? 'staff' : view === 'reset' ? 'reset' : view === 'code' ? 'twoStep' : 'signIn'}>
+    <AuthShell institution={institution} panel={staff ? 'staff' : ['reset', 'reset-code', 'new-password', 'updated'].includes(view) ? 'reset' : view === 'code' ? 'twoStep' : 'signIn'}>
       {view === 'sign-in' && (
         <SignInForm
           audience={audience}
@@ -99,7 +106,47 @@ export default function PortalSignIn({ institution, audience, startWithReset, pr
       )}
       {view === 'code' && <TwoFactorView email={login.identifier} errorMsg={codeError} isLoading={busy} startExpired={preview === 'code-expired'} onVerify={verify} onResend={resend} />}
       {view === 'locked' && <AccountLockedView onResetPassword={() => setView('reset')} onUnlocked={backToSignIn} />}
-      {view === 'reset' && <ResetRequestView audience={audience} institutionCode={institution.code} staffDomain={staffDomain(institution)} initialIdentifier={login.identifier} startSent={preview === 'sent'} onBack={backToSignIn} />}
+      {view === 'reset' && (
+        <ResetRequestView
+          audience={audience}
+          institutionCode={institution.code}
+          staffDomain={staffDomain(institution)}
+          initialIdentifier={login.identifier}
+          startSent={preview === 'sent'}
+          onBack={backToSignIn}
+          onCodeSent={(identifier) => {
+            setLogin({ identifier, password: '', remember: false });
+            setCodeError('');
+            setView('reset-code');
+          }}
+        />
+      )}
+      {view === 'reset-code' && (
+        <TwoFactorView
+          title="Check your email"
+          action="Continue"
+          email={login.identifier}
+          errorMsg={codeError}
+          isLoading={false}
+          onVerify={(code) => {
+            // The API checks the code together with the new password.
+            setResetCode(code);
+            setView('new-password');
+          }}
+          onResend={resendReset}
+        />
+      )}
+      {view === 'new-password' && (
+        <NewPasswordView
+          onSave={(password) => postJson('/api/auth/reset-password', { institution: institution.code, email: login.identifier, code: resetCode, password })}
+          onDone={() => setView('updated')}
+          onExpired={(message) => {
+            setCodeError(message ?? '');
+            setView('reset-code');
+          }}
+        />
+      )}
+      {view === 'updated' && <PasswordUpdatedView onContinue={backToSignIn} />}
     </AuthShell>
   );
 }

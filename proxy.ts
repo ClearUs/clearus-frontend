@@ -82,6 +82,12 @@ export function proxy(request: NextRequest) {
   } else if (pathname === '/set-password') {
     // The address in the student welcome email.
     url.pathname = `/student/${tenant}/set-password`;
+  } else if (pathname === '/accept-invitation') {
+    // The address in every invitation email, for staff and students.
+    url.pathname = `/auth/${tenant}/accept-invitation`;
+  } else if (pathname === '/support') {
+    // Linked in every email. Help is on the public site.
+    return NextResponse.redirect(`https://${APP_DOMAIN}/`);
   } else if (!['auth', 'student', 'staff'].includes(segments[0])) {
     // Only these pages belong to a school. The rest (privacy, terms) are the same everywhere.
     return NextResponse.next();
