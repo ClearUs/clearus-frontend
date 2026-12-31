@@ -6,7 +6,9 @@ import { Icon } from '@/components/dashboard/student/shared/StudentIcons';
 import { timeStamp, useStudentPortal } from '@/components/dashboard/student/shared/StudentPortal';
 import { ActionButton, ConfirmDialog, cx, DashedEdge, FOCUS, FormDialog, StatusBadge, SuccessMark, TextArea } from '@/components/dashboard/student/shared/StudentUI';
 import { documentName, formatBytes, uploadedDay, type VaultDocument } from '@/data/studentVault';
-import { clientSubmitClearanceStep, uploadVaultAsset } from '@/lib/api';
+import { uploadVaultAsset } from '@/lib/api';
+import { reasonOf } from '@/lib/live/api';
+import { fileType } from '@/lib/live/format';
 
 interface UploadDocumentModalProps {
   clearanceId?: string;
@@ -16,7 +18,6 @@ interface UploadDocumentModalProps {
   file?: File;
 }
 
-const fileType = (name: string) => (name.split('.').pop() ?? '').toUpperCase().replace('JPEG', 'JPG');
 const SHORTEST_MS = 1600;
 
 /** The browser gives no upload progress here, so the bar eases towards 90% until the file is stored. */
@@ -31,7 +32,7 @@ function startProgress(onTick: (percent: number) => void) {
   };
 }
 
-function Dropzone({ title, large, small = false, onFile }: { title: string; large: boolean; small?: boolean; onFile: (file: File) => void }) {
+function Dropzone({ title, note, large, small = false, onFile }: { title: string; note: string; large: boolean; small?: boolean; onFile: (file: File) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   return (
@@ -53,7 +54,7 @@ function Dropzone({ title, large, small = false, onFile }: { title: string; larg
         <Icon name="upload" size={small ? 22 : 24} />
       </span>
       <p className="font-jakarta text-[16px] font-bold leading-6 text-[#13241A]">{title}</p>
-      <p className="text-[13px] leading-5 text-[#5E7165]">PDF, JPG or PNG · up to 5 MB</p>
+      <p className="text-[13px] leading-5 text-[#5E7165]">{note}</p>
       <ActionButton variant="outline" className="h-[42px]" onClick={() => input.current?.click()}>
         Browse files
       </ActionButton>
@@ -147,7 +148,7 @@ function VaultPicker({ picked, onPick, onUploadNew }: { picked: string | null; o
 }
 
 export default function UploadDocumentModal({ clearanceId, stepId, source = 'new', file: firstFile }: UploadDocumentModalProps) {
-  const { clearances, documents, addDocument, submitStep, closeDialog, goTo, showToast } = useStudentPortal();
+  const { live, clearances, documents, addDocument, submitStep, closeDialog, goTo, showToast } = useStudentPortal();
   // The step stays as it was when the pop-up opened, so its wording does not change once the file is sent.
   const [target] = useState(() => {
     const clearance = clearances.find((item) => item.id === clearanceId);
@@ -164,15 +165,18 @@ export default function UploadDocumentModal({ clearanceId, stepId, source = 'new
   const [progress, setProgress] = useState<number | null>(null);
   const [sentName, setSentName] = useState<string | null>(null);
   const attempt = useRef(0);
+  const request = useRef<AbortController | null>(null);
 
   useEffect(
     () => () => {
       attempt.current = -1;
+      request.current?.abort();
     },
     []
   );
 
-  const problems = file ? fileProblems(file) : [];
+  const limits = { accepts: target?.step.accepts, maxBytes: target?.step.maxBytes };
+  const problems = file ? fileProblems(file, limits) : [];
   const uploading = progress !== null;
 
   const send = async (chosen: File) => {
@@ -183,21 +187,25 @@ export default function UploadDocumentModal({ clearanceId, stepId, source = 'new
       if (attempt.current === mine) setProgress(percent);
     });
     try {
-      const asset = await uploadVaultAsset(chosen);
+      if (live) {
+        request.current = new AbortController();
+        await live.send(chosen, target?.step.id, request.current.signal);
+      }
+      const asset = live ? null : await uploadVaultAsset();
       await bar.seen();
       if (attempt.current !== mine) return;
-      if (target) await clientSubmitClearanceStep(target.step.id, asset.id);
-      if (attempt.current !== mine) return;
-      const details = { fileName: chosen.name, type: fileType(chosen.name), size: formatBytes(chosen.size) };
-      addDocument({
-        id: asset.id,
-        ...details,
-        sizeBytes: chosen.size,
-        uploadedAt: timeStamp(),
-        usedIn: target?.clearance.title ?? 'Student record',
-        status: target ? 'in_review' : 'stored',
-      });
-      if (target) submitStep({ clearanceId: target.clearance.id, stepId: target.step.id, ...details });
+      if (asset) {
+        const details = { fileName: chosen.name, type: fileType(chosen.name), size: formatBytes(chosen.size) };
+        addDocument({
+          id: asset.id,
+          ...details,
+          sizeBytes: chosen.size,
+          uploadedAt: timeStamp(),
+          usedIn: target?.clearance.title ?? 'Student record',
+          status: target ? 'in_review' : 'stored',
+        });
+        if (target) submitStep({ clearanceId: target.clearance.id, stepId: target.step.id, ...details });
+      }
       setProgress(100);
       if (returned) {
         closeDialog();
@@ -205,10 +213,10 @@ export default function UploadDocumentModal({ clearanceId, stepId, source = 'new
       } else {
         setSentName(chosen.name);
       }
-    } catch {
+    } catch (error) {
       if (attempt.current !== mine) return;
       setProgress(null);
-      showToast({ tone: 'error', title: 'Upload failed', body: 'Check your connection and try again.', action: { label: 'Retry', onClick: () => send(chosen) } });
+      showToast({ tone: 'error', title: 'Upload failed', body: reasonOf(error), action: { label: 'Retry', onClick: () => send(chosen) } });
     } finally {
       bar.stop();
     }
@@ -220,15 +228,18 @@ export default function UploadDocumentModal({ clearanceId, stepId, source = 'new
     attempt.current = mine;
     setProgress(50);
     try {
-      await clientSubmitClearanceStep(target.step.id, document.id);
+      if (live) {
+        request.current = new AbortController();
+        await live.attach(document.id, target.step.id, request.current.signal);
+      }
       if (attempt.current !== mine) return;
       submitStep({ clearanceId: target.clearance.id, stepId: target.step.id, fileName: document.fileName, type: document.type, size: document.size });
       closeDialog();
       showToast({ tone: 'success', title: 'Document attached', body: `${document.fileName} was added from your vault.` });
-    } catch {
+    } catch (error) {
       if (attempt.current !== mine) return;
       setProgress(null);
-      showToast({ tone: 'error', title: 'Upload failed', body: 'Check your connection and try again.', action: { label: 'Retry', onClick: () => attach(document) } });
+      showToast({ tone: 'error', title: 'Upload failed', body: reasonOf(error), action: { label: 'Retry', onClick: () => attach(document) } });
     }
   };
 
@@ -244,7 +255,7 @@ export default function UploadDocumentModal({ clearanceId, stepId, source = 'new
       <ConfirmDialog
         mark={<SuccessMark />}
         title="Document uploaded"
-        message={target ? `${sentName} was sent to the ${target.clearance.officer} for review. You will be notified once it is approved.` : `${sentName} is stored in your vault.`}
+        message={target ? `${sentName} was sent to ${live ? target.clearance.officer || target.clearance.department : `the ${target.clearance.officer}`} for review. You will be notified once it is approved.` : `${sentName} is stored in your vault.`}
         width={460}
         onClose={finish}
         actions={
@@ -270,6 +281,7 @@ export default function UploadDocumentModal({ clearanceId, stepId, source = 'new
   const canSubmit = tab === 'vault' ? !!chosen : !!file && problems.length === 0;
   const cancelUpload = () => {
     attempt.current += 1;
+    request.current?.abort();
     setProgress(null);
   };
 
@@ -311,7 +323,7 @@ export default function UploadDocumentModal({ clearanceId, stepId, source = 'new
         <>
           <p className="flex gap-2.5 rounded-xl bg-[#FEE4E2] px-3.5 py-3 text-[13px] leading-5 text-[#B42318]">
             <Icon name="alert" size={18} className="mt-px" />
-            {returned.by} · {returned.date}: {returned.reason.replace(/\.$/, '')}. {returned.reason.includes('Please') ? '' : 'Please sign the form and upload it again.'}
+            {returned.by} · {returned.date}: {returned.reason.replace(/\.$/, '')}. {returned.reason.includes('Please') ? '' : live ? 'Please correct it and upload it again.' : 'Please sign the form and upload it again.'}
           </p>
           <div className="flex items-center gap-3 rounded-xl border border-[#E2EBE5] bg-[#F7FBF8] px-3.5 py-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-[#FEE4E2] text-[#B42318]">
@@ -405,6 +417,7 @@ export default function UploadDocumentModal({ clearanceId, stepId, source = 'new
           {(!file || problems.length > 0) && (
             <Dropzone
               title={file ? 'Choose a different file' : returned ? 'Upload the corrected file' : 'Drag and drop your file here'}
+              note={target?.step.accepts ? target.step.hint : 'PDF, JPG or PNG · up to 5 MB'}
               large={!file && !returned}
               small={!!returned}
               onFile={setFile}
@@ -413,7 +426,8 @@ export default function UploadDocumentModal({ clearanceId, stepId, source = 'new
         </>
       )}
 
-      {returned && !uploading && <TextArea label="Note for the officer (optional)" value={note} onChange={setNote} height={84} placeholder="e.g. Signed on page 2 and rescanned" />}
+      {/* The API takes no note with a file. */}
+      {returned && !uploading && !live && <TextArea label="Note for the officer (optional)" value={note} onChange={setNote} height={84} placeholder="e.g. Signed on page 2 and rescanned" />}
     </FormDialog>
   );
 }

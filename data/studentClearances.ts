@@ -6,6 +6,9 @@ export interface SampleDocumentInfo {
   description: string;
   /** What the download button says: "Download sample" or "Download form". */
   downloadLabel: string;
+  /** The stored file, when it comes from the API. */
+  assetId?: string;
+  url?: string;
 }
 
 export interface StepInstructionWorkflow {
@@ -28,13 +31,20 @@ export interface ClearanceStep {
   checklistTitle?: string;
   checklist?: string[];
   workflow?: StepInstructionWorkflow[];
-  sample: SampleDocumentInfo;
+  /** Not every step of a real clearance has one. */
+  sample?: SampleDocumentInfo;
   status: StepStatus;
   fileName?: string;
   fileMeta?: string;
   uploadedOn?: string;
   approvedOn?: string;
   returned?: { by: string; date: string; reason: string; notice: string };
+  /** The vault document handed in, when it comes from the API. */
+  documentId?: string;
+  accepts?: string[];
+  maxBytes?: number;
+  /** An officer signs this step: there is nothing to upload. */
+  signOff?: boolean;
 }
 
 export type ClearanceStatus = 'approved' | 'action_required' | 'ready' | 'in_review' | 'returned' | 'hold' | 'paused' | 'locked' | 'closed';
@@ -58,6 +68,12 @@ export interface ClearanceItem {
   remark?: { quote: string; by: string };
   approvedOn?: string;
   certificate?: { ref: string; readyOn: string };
+  /** What is known only for real clearances. */
+  sessionId?: string;
+  officerEmail?: string;
+  opensAfter?: string;
+  /** Not started yet: its steps come once it is opened. */
+  startable?: boolean;
   steps: ClearanceStep[];
 }
 

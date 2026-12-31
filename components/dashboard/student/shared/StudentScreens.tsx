@@ -26,7 +26,9 @@ import { Presence, StudentToastView } from '@/components/dashboard/student/share
 
 /** The page the student is on. Each one starts at the top. */
 export function StudentScreen() {
-  const { section, clearance, step, showCertificate, state } = useStudentPortal();
+  const { live, section, clearance, step, showCertificate, state } = useStudentPortal();
+  // Until the account is read, or when it cannot be, no page has anything true to show.
+  if (live && (state === 'loading' || state === 'offline')) return <OverviewContent key={state} />;
   if (section === 'clearances' && clearance) {
     if (showCertificate && clearance.certificate) return <CertificateContent key={`${clearance.id}-certificate`} clearance={clearance} />;
     if (step) return <ClearanceStepDetailContent key={step.id} clearance={clearance} step={step} />;
@@ -77,14 +79,21 @@ function OpenDialog({ dialog }: { dialog: StudentDialog }) {
 
 /** Every pop-up and message of the student portal. */
 export function StudentDialogs() {
-  const { dialog, closeDialog, toast, showToast, dismissToast } = useStudentPortal();
+  const { live, dialog, closeDialog, toast, showToast, dismissToast } = useStudentPortal();
   return (
     <>
       <Presence show={!!dialog && dialog.type !== 'registry' && dialog.type !== 'timeout'}>{dialog && <OpenDialog key={dialog.type} dialog={dialog} />}</Presence>
       <ContactRegistryModal
         isOpen={dialog?.type === 'registry'}
         onClose={closeDialog}
-        onSuccess={() => showToast({ tone: 'success', title: 'Message sent', body: 'Replies usually arrive within 1 working day.' })}
+        live={!!live}
+        onSuccess={() =>
+          showToast(
+            live
+              ? { tone: 'info', title: 'Send it from your email app', body: 'Your message is ready there.' }
+              : { tone: 'success', title: 'Message sent', body: 'Replies usually arrive within 1 working day.' }
+          )
+        }
       />
       <StudentToastView toast={toast} onDone={dismissToast} />
     </>

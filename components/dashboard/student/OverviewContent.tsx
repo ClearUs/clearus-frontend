@@ -144,7 +144,7 @@ function ClearanceCard({ clearance }: { clearance: ClearanceItem }) {
       )}
     >
       <ClearanceHeader clearance={clearance}>
-        {state === 'cleared' ? (
+        {state === 'cleared' && clearance.certificate ? (
           <LinkButton className="text-[13px]! font-normal!" onClick={() => openCertificate(clearance.id)}>View certificate</LinkButton>
         ) : undefined}
       </ClearanceHeader>
@@ -154,7 +154,7 @@ function ClearanceCard({ clearance }: { clearance: ClearanceItem }) {
           <span className="text-[13px] leading-4">{clearance.hold.body}</span>
         </button>
       )}
-      {active && (
+      {active && clearance.steps.length > 0 && (
         <ul className="flex flex-col gap-2">
           {clearance.steps.map((step) => (
             <StepRow key={step.id} clearance={clearance} step={step} overview />
@@ -206,7 +206,7 @@ function Rail({ content }: { content: OverviewContentData }) {
         </div>
         {content.files.length === 0 && <EmptyNote title="No documents yet" body="Files you upload will be stored here securely." icon={state === 'not-started' ? 'fileText' : undefined} />}
         {content.files.map((file) => (
-          <button key={file.name} type="button" onClick={() => openDocument(file.name)} className={cx('group flex cursor-pointer items-center gap-3 rounded-lg text-left', FOCUS)}>
+          <button key={file.id ?? file.name} type="button" onClick={() => openDocument(file.id ?? file.name)} className={cx('group flex cursor-pointer items-center gap-3 rounded-lg text-left', FOCUS)}>
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-[#F0FDF4] text-[#15803D]">
               <Icon name="file" />
             </span>

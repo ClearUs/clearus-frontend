@@ -292,12 +292,12 @@ proxy.ts          School subdomain routing
 | Sign in, verification code, renewal, sign out | Connected |
 | Registration by school email | Connected. The API emails the code after the account exists, so with demo mode off it comes last, and the form also asks for a matric number |
 | Registration by matric number | Connected. The API does not return the student's name or department, so they type them in |
-| Student profile, password change, document upload | API calls in place, with demo fallbacks |
-| Student clearances, timeline and notifications | Sample data |
+| Student portal | Connected: clearances, steps, uploads, vault, search, notifications, phone, email and password |
 | Officer and admin workspaces, clearance builder | Sample data; changes are not saved |
 | Invites | Connected for staff and students, in [`lib/invites.ts`](lib/invites.ts). Links need `uid` and `token`. Only a Registry admin can send a new link |
 | Password reset | Connected with an emailed 6-digit code. The emailed link in the design only works in demo mode |
 | School directory | Waiting for the API. Empty in production. Connect in [`lib/schools.ts`](lib/schools.ts) |
+| Not in the API yet | Certificates, messages to officers, deadline extensions, school requests, sign-out of other devices |
 | Emails | Templates ready for the backend. See [`emails/README.md`](emails/README.md) |
 
 ## Contributing

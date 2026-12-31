@@ -88,6 +88,12 @@ export function proxy(request: NextRequest) {
   } else if (pathname === '/support') {
     // Linked in every email. Help is on the public site.
     return NextResponse.redirect(`https://${APP_DOMAIN}/`);
+  } else if (segments[0] === 'clearances') {
+    // The address in emails about a clearance: /clearances/{id}/steps/{id}.
+    url.pathname = '/student';
+    if (segments[1]) url.searchParams.set('clearance', segments[1]);
+    if (segments[2] === 'steps' && segments[3]) url.searchParams.set('step', segments[3]);
+    return NextResponse.redirect(url);
   } else if (!['auth', 'student', 'staff'].includes(segments[0])) {
     // Only these pages belong to a school. The rest (privacy, terms) are the same everywhere.
     return NextResponse.next();

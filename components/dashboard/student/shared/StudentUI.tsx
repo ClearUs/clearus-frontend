@@ -1,13 +1,28 @@
 'use client';
 
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import Image from 'next/image';
 import { AnimatePresence, motion } from 'framer-motion';
+import { Avatar } from '@/components/dashboard/staff/shared/StaffUI';
 import { Icon, type IconName } from '@/components/dashboard/student/shared/StudentIcons';
+import type { User } from '@/types';
 
 export const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(' ');
 
 export const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#16A34A]';
 const GLOW = 'shadow-[inset_0_0_4px_rgba(255,255,255,0.25)]';
+
+/* ─── Photo ─── */
+
+/** The student's own picture, or their initials. Only the sample student has the sample photo. */
+export function StudentPhoto({ user, size }: { user: User; size: number }) {
+  if (user.photo === undefined) return <Image src="/images/profile.png" width={size} height={size} alt={user.name} style={{ width: size, height: size }} className="rounded-full border border-[#E2EBE5] object-cover" />;
+  return (
+    <span role="img" aria-label={user.name} className="flex shrink-0 rounded-full">
+      <Avatar name={user.name} src={user.photo ?? undefined} size={size} />
+    </span>
+  );
+}
 
 /* ─── Buttons ─── */
 

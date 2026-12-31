@@ -72,7 +72,7 @@ export function StepRow({ clearance, step, overview = false }: StepRowProps) {
       ? 'Paused after the deadline'
       : step.status === 'closed'
         ? 'Nothing more can be handed in'
-      : overview || step.hint.includes('5 MB')
+      : overview || step.signOff || step.hint.includes('5 MB')
         ? step.hint
         : `${step.hint} · up to 5 MB`;
 
@@ -122,7 +122,7 @@ export function StepRow({ clearance, step, overview = false }: StepRowProps) {
           <span className="flex items-center gap-4">
             <span className="text-[13px] leading-5 text-[#15803D]">Approved {step.approvedOn}</span>
             {!overview && step.fileName && (
-              <LinkButton className="text-[13px] leading-4" onClick={() => openDocument(step.fileName!)}>
+              <LinkButton className="text-[13px] leading-4" onClick={() => openDocument(step.documentId ?? step.fileName!)}>
                 View document
               </LinkButton>
             )}
@@ -144,7 +144,7 @@ export function AboutClearance({ clearance }: { clearance: ClearanceItem }) {
           ['Office', clearance.department],
           ['Officer', clearance.officer],
           ...(clearance.approvedOn ? [['Approved', clearance.approvedOn]] : [['Review time', clearance.reviewTime], ['Closes', clearance.closesOn]]),
-        ];
+        ].filter(([, value]) => value);
   return (
     <Panel className="flex flex-col gap-3.5">
       <h2 className="font-jakarta text-[16px] font-bold leading-5 text-[#13241A]">About this clearance</h2>
@@ -159,9 +159,9 @@ export function AboutClearance({ clearance }: { clearance: ClearanceItem }) {
 }
 
 export function ClearanceHelp({ clearance, stepId }: { clearance: ClearanceItem; stepId?: string }) {
-  const { openDialog } = useStudentPortal();
-  // A closed clearance has no officer any more.
-  if (clearance.status === 'closed') {
+  const { live, openDialog } = useStudentPortal();
+  // A closed clearance has no officer any more, and some offices have no address to write to.
+  if (clearance.status === 'closed' || (live && !clearance.officerEmail)) {
     return (
       <Panel className="flex flex-col gap-2.5">
         <h2 className="font-jakarta text-[16px] font-bold leading-5 text-[#13241A]">Need help with this clearance?</h2>

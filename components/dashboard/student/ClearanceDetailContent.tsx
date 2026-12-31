@@ -85,7 +85,7 @@ export default function ClearanceDetailContent({ clearance }: { clearance: Clear
             </Notice>
           )}
 
-          <div className="flex flex-col gap-1">
+          <div className={cx('flex flex-col gap-1', clearance.steps.length === 0 && 'hidden')}>
             <h2 className="font-jakarta text-[18px] font-bold leading-[23px] text-[#13241A]">Steps</h2>
             <p className="text-[13px] leading-4 text-[#5E7165]">
               {clearance.status === 'closed' ? 'Select a step to see what was needed and what you handed in.' : 'Select a step to see what is needed, download a sample and complete it.'}

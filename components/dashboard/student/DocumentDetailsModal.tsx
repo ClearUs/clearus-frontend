@@ -4,17 +4,27 @@ import React, { useId, useState } from 'react';
 import { useStudentPortal } from '@/components/dashboard/student/shared/StudentPortal';
 import { ActionButton, cx, FormDialog } from '@/components/dashboard/student/shared/StudentUI';
 import type { VaultDocument } from '@/data/studentVault';
+import { reasonOf } from '@/lib/live/api';
 
 export default function DocumentDetailsModal({ document }: { document: VaultDocument }) {
-  const { closeDialog, renameDocument, showToast } = useStudentPortal();
+  const { live, closeDialog, renameDocument, showToast } = useStudentPortal();
   const [title, setTitle] = useState(document.title ?? document.fileName.replace(/\.\w+$/, '').replaceAll('_', ' '));
   const [error, setError] = useState(false);
+  const [saving, setSaving] = useState(false);
   const id = useId();
 
-  const save = (event: React.FormEvent) => {
+  const save = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!title.trim()) return setError(true);
-    renameDocument(document.id, title.trim());
+    if (live) {
+      setSaving(true);
+      try {
+        await live.rename(document.id, title.trim());
+      } catch (problem) {
+        setSaving(false);
+        return showToast({ tone: 'error', title: 'The title was not saved', body: reasonOf(problem) });
+      }
+    } else renameDocument(document.id, title.trim());
     closeDialog();
     showToast({ tone: 'success', title: 'Document renamed', body: 'Your new title now shows in your vault and on your steps.' });
   };
@@ -38,7 +48,7 @@ export default function DocumentDetailsModal({ document }: { document: VaultDocu
           <ActionButton variant="ghost" onClick={closeDialog}>
             Cancel
           </ActionButton>
-          <ActionButton type="submit" disabled={error} form={`${id}-form`} className="bg-[#15803D] hover:bg-[#14532D]">
+          <ActionButton type="submit" disabled={error || saving} form={`${id}-form`} className="bg-[#15803D] hover:bg-[#14532D]">
             Save changes
           </ActionButton>
         </>
