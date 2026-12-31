@@ -1,6 +1,7 @@
 import { getInstitutionByCode } from '@/data/institution';
 import { acceptInvite, resendInvite } from '@/lib/invites';
 import { isStrongPassword } from '@/lib/password';
+import { getRequestTenant } from '@/lib/tenant';
 
 /** Sets a password from an invite link, or emails a new link with `action: 'resend'`. */
 export async function POST(request: Request) {
@@ -14,6 +15,6 @@ export async function POST(request: Request) {
     return Response.json({ detail: 'Use at least 8 characters with a number and a symbol.' }, { status: 400 });
   }
 
-  const result = body.action === 'resend' ? await resendInvite(institution, body.audience, body.token) : await acceptInvite(institution, body.audience, body.token, body.password);
+  const result = body.action === 'resend' ? await resendInvite(body.audience) : await acceptInvite(getRequestTenant(request, body.institution), { uid: String(body.uid ?? ''), token: body.token }, body.password);
   return result.ok ? Response.json({ simulated: result.simulated }) : Response.json({ detail: result.detail }, { status: result.status });
 }

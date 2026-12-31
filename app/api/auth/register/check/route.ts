@@ -1,7 +1,10 @@
 import { getInstitutionByCode } from '@/data/institution';
+import { lookupStudent } from '@/lib/api/auth';
+import { apiFailure } from '@/lib/api/failure';
 import { TEMPORARY_PRESENTATION_DEMO_MODE } from '@/lib/mode';
+import { getRequestTenant } from '@/lib/tenant';
 
-/** The sample student from the design. Any other matric number has no record until the API can look it up. */
+/** The sample student from the design. Demo mode only. */
 const SAMPLE_MATRIC = '2021/104928';
 const SAMPLE_STUDENT = { full_name: 'Chinedu Okonkwo', department: 'Computer Science', level: '500 Level' };
 
@@ -50,6 +53,19 @@ export async function POST(request: Request) {
     }
   }
 
+  if (!TEMPORARY_PRESENTATION_DEMO_MODE) {
+    const byEmail = method === 'school-email';
+    try {
+      const found = await lookupStudent(byEmail ? { email: identifier.trim() } : { matric_number: identifier.trim() }, getRequestTenant(request, institution));
+      if (found.status === 'already_registered') return Response.json({ code: 'already_registered', detail: 'This student already has an account.' }, { status: 400 });
+      // Some schools let students who are not on the list register too, so the status alone does not decide.
+      if (!found.can_register) return Response.json({ code: 'not_on_list', detail: 'We could not find this student.' }, { status: 400 });
+      return Response.json({ valid: true, masked_email: found.masked_email });
+    } catch (error) {
+      return apiFailure(error, 'We could not check this right now. Please try again.');
+    }
+  }
+
   // Placeholder validation: simulate error states for testing
   // Prefix identifier with "err:" to trigger error states in dev
   if (identifier.startsWith('err:')) {
@@ -66,7 +82,7 @@ export async function POST(request: Request) {
     }
   }
 
-  if (TEMPORARY_PRESENTATION_DEMO_MODE && method === 'matric') {
+  if (method === 'matric') {
     const matric = identifier.trim();
     if (matric === SAMPLE_MATRIC) return Response.json({ valid: true, student: SAMPLE_STUDENT });
     if (SAMPLE_MATRIC.startsWith(matric)) return Response.json({ code: 'matric_not_found', detail: 'Matric number not found.' }, { status: 400 });

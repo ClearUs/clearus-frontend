@@ -1,52 +1,21 @@
 import { request2faCode } from '@/lib/api/auth';
-import { ApiResponseError } from '@/lib/api/client';
-import { isDevMode } from '@/lib/mode';
-import { getTenantFromHost } from '@/lib/tenant';
+import { apiFailure } from '@/lib/api/failure';
+import { TEMPORARY_PRESENTATION_DEMO_MODE } from '@/lib/mode';
+import { getRequestTenant } from '@/lib/tenant';
 
+const PURPOSES = { registration: 'VERIFY_EMAIL', reset: 'PASSWORD_RESET' } as const;
+
+/** Emails a 6-digit code. The API answers the same way whether or not the email has an account. */
 export async function POST(request: Request) {
-  let email: string;
-  let password: string | undefined;
-  let tenant: string | undefined;
-  let registering: boolean;
+  const body = await request.json().catch(() => null);
+  const purpose = PURPOSES[body?.purpose as keyof typeof PURPOSES];
+  if (typeof body?.email !== 'string' || !body.email || !purpose) return Response.json({ detail: 'Email and purpose are required.' }, { status: 400 });
+  if (TEMPORARY_PRESENTATION_DEMO_MODE) return Response.json({ success: true, simulated: true });
 
   try {
-    const body = await request.json();
-    email = body.email;
-    password = body.password;
-    tenant = body.tenant || body.institution;
-    registering = body.purpose === 'registration';
-  } catch {
-    return Response.json(
-      { detail: 'Invalid request body.' },
-      { status: 400 },
-    );
-  }
-
-  if (!email) {
-    return Response.json(
-      { detail: 'Email is required.' },
-      { status: 400 },
-    );
-  }
-
-  const hostTenant = getTenantFromHost(request.headers.get('host'));
-  const targetTenant = (tenant || hostTenant || 'futo').toLowerCase().trim();
-
-  try {
-    await request2faCode({ email, password }, targetTenant);
+    await request2faCode({ email: body.email, purpose }, getRequestTenant(request, body.institution));
     return Response.json({ success: true });
-  } catch (err) {
-    // The API cannot email a code before the account exists yet, so demo mode pretends.
-    if (registering && isDevMode()) return Response.json({ success: true, simulated: true });
-    if (err instanceof ApiResponseError) {
-      return Response.json(
-        { detail: err.message },
-        { status: err.status },
-      );
-    }
-    return Response.json(
-      { detail: 'Unable to send verification code. Please try again.' },
-      { status: 503 },
-    );
+  } catch (error) {
+    return apiFailure(error, 'Unable to send a code. Please try again.');
   }
 }

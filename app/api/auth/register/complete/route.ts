@@ -1,115 +1,34 @@
-import { getBackendUrl } from '@/lib/api/client';
-import { getTenantFromHost } from '@/lib/tenant';
-import { isDevMode } from '@/lib/mode';
+import { registerStudent } from '@/lib/api/units';
+import { apiFailure } from '@/lib/api/failure';
+import { TEMPORARY_PRESENTATION_DEMO_MODE } from '@/lib/mode';
+import { isStrongPassword } from '@/lib/password';
+import { getRequestTenant } from '@/lib/tenant';
 
-interface RegisterCompleteBody {
-  email?: string;
-  matric?: string;
-  first_name?: string;
-  last_name?: string;
-  full_name?: string;
-  department?: string;
-  academic_unit_id?: string;
-  level?: string | number;
-  password?: string;
-  institution?: string;
-}
-
+/** Creates the account. The API then emails a code to confirm the address. */
 export async function POST(request: Request) {
-  let body: RegisterCompleteBody;
+  const body = await request.json().catch(() => null);
+  const text = (key: string) => (typeof body?.[key] === 'string' ? body[key].trim() : '');
+  const password = typeof body?.password === 'string' ? body.password : '';
 
-  try {
-    body = (await request.json()) as RegisterCompleteBody;
-  } catch {
-    return Response.json({ detail: 'Invalid request body.' }, { status: 400 });
-  }
+  if (!isStrongPassword(password)) return Response.json({ detail: 'Use at least 8 characters with a number and a symbol.' }, { status: 400 });
+  if (TEMPORARY_PRESENTATION_DEMO_MODE) return Response.json({ registered: true, simulated: true });
 
-  const {
-    email,
-    matric,
+  const [first_name, ...rest] = text('full_name').split(/\s+/);
+  const student = {
+    email: text('email'),
+    password,
     first_name,
-    last_name,
-    full_name,
-    department,
-    academic_unit_id,
-    level,
-    password,
-    institution,
-  } = body;
-
-  if (!password || (!email && !matric)) {
-    return Response.json(
-      { detail: 'Email or matric number and password are required.' },
-      { status: 400 },
-    );
-  }
-
-  if (password.length < 8) {
-    return Response.json(
-      { detail: 'Password must be at least 8 characters.' },
-      { status: 400 },
-    );
-  }
-
-  let firstName = (first_name || '').trim();
-  let lastName = (last_name || '').trim();
-
-  if (!firstName || !lastName) {
-    const nameParts = (full_name || '').trim().split(/\s+/);
-    firstName = firstName || nameParts[0] || 'Student';
-    lastName = lastName || nameParts.slice(1).join(' ') || 'User';
-  }
-
-  const payload = {
-    email: email || `${matric}@student.${institution || 'clearus'}.edu.ng`,
-    password,
-    first_name: firstName,
-    last_name: lastName,
-    matric_number: matric || 'MAT999',
-    academic_unit_id: academic_unit_id || department || '00000000-0000-0000-0000-000000000000',
-    level: parseInt(String(level).replace(/\D/g, ''), 10) || 100,
+    last_name: rest.join(' '),
+    matric_number: text('matric'),
+    academic_unit_id: text('academic_unit_id'),
+    level: Number(text('level')),
   };
+  if (Object.values(student).some((value) => !value)) return Response.json({ detail: 'Some of your details are missing. Go back and check them.' }, { status: 400 });
 
   try {
-    const hostTenant = getTenantFromHost(request.headers.get('host'));
-    const targetTenant = (institution || hostTenant || 'futo').toLowerCase().trim();
-    const backend = getBackendUrl(targetTenant);
-    const upstream = await fetch(`${backend}/api/v1/iam/students/register/`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        'x-tenant': targetTenant,
-      },
-      body: JSON.stringify(payload),
-    });
-
-    const data = await upstream.json().catch(() => ({}));
-    if (upstream.ok) {
-      return Response.json({ registered: true, id: data.id, ...data });
-    }
-
-    if (!isDevMode()) {
-      return Response.json(
-        { detail: data.detail || 'Registration failed.' },
-        { status: upstream.status },
-      );
-    }
+    await registerStudent(student, getRequestTenant(request, body.institution));
+    return Response.json({ registered: true });
   } catch (error) {
-    if (!isDevMode()) {
-      return Response.json(
-        { detail: 'Upstream registration service unavailable.' },
-        { status: 502 },
-      );
-    }
-    console.warn('[Register Complete] Upstream unreachable, falling back to dev mode:', error);
+    return apiFailure(error, 'Registration is unavailable right now. Please try again.');
   }
-
-  return Response.json({
-    registered: true,
-    id: `student_${Date.now()}`,
-    simulated: true,
-    message: 'Account created successfully (simulated).',
-  });
 }
-
