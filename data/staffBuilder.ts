@@ -2,7 +2,7 @@
  * Clearance Process Builder: the shape of a clearance, the sample set from the
  * Figma screens, and the rules for drafts, publishing and what students see.
  */
-import { CLEARANCE_PROGRESS, type Unit, type UnitClearance } from '@/data/staffAdmin';
+import { CLEARANCE_PROGRESS, UNFINISHED, type Unit, type UnitClearance } from '@/data/staffAdmin';
 
 export type StepType = 'upload' | 'form' | 'signoff';
 export type FileType = 'PDF' | 'JPG' | 'PNG';
@@ -322,7 +322,7 @@ export function withClearances(units: Unit[], clearances: BuilderClearance[]): U
     ...unit,
     clearances: clearances.flatMap(({ id, draft, published }): UnitClearance[] => {
       const current = published ?? draft;
-      if (current.unitId === unit.id) return [{ id, name: nameOf(current), steps: current.steps.length, officerId: current.officerId }];
+      if (current.unitId === unit.id) return [{ id, name: nameOf(current), steps: current.steps.length, officerId: current.officerId, unfinished: published ? (UNFINISHED[id] ?? 0) : undefined }];
       return draft.unitId === unit.id ? [{ id, name: nameOf(draft), steps: draft.steps.length, planned: true }] : [];
     }),
   }));

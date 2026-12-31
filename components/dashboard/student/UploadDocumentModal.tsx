@@ -152,7 +152,8 @@ export default function UploadDocumentModal({ clearanceId, stepId, source = 'new
   const [target] = useState(() => {
     const clearance = clearances.find((item) => item.id === clearanceId);
     const step = clearance?.steps.find((item) => item.id === stepId);
-    return clearance && step ? { clearance, step } : null;
+    // A closed step takes nothing, so the pop-up only adds to the vault.
+    return clearance && step && step.status !== 'closed' ? { clearance, step } : null;
   });
   const returned = target?.step.returned;
 

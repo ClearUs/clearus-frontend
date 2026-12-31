@@ -69,7 +69,7 @@ export default function ClearanceDetailContent({ clearance }: { clearance: Clear
                   <ClearanceBadge status={clearance.status} />
                 </div>
                 <p className="text-[13px] leading-4 text-[#5E7165]">
-                  {clearance.department} · {clearance.officer}
+                  {[clearance.department, clearance.officer].filter(Boolean).join(' · ')}
                 </p>
               </div>
               <span className={cx('shrink-0 text-[13px] leading-4 max-sm:hidden', NOTE[clearance.progressTone])}>{clearance.progressNote}</span>
@@ -87,7 +87,9 @@ export default function ClearanceDetailContent({ clearance }: { clearance: Clear
 
           <div className="flex flex-col gap-1">
             <h2 className="font-jakarta text-[18px] font-bold leading-[23px] text-[#13241A]">Steps</h2>
-            <p className="text-[13px] leading-4 text-[#5E7165]">Select a step to see what is needed, download a sample and complete it.</p>
+            <p className="text-[13px] leading-4 text-[#5E7165]">
+              {clearance.status === 'closed' ? 'Select a step to see what was needed and what you handed in.' : 'Select a step to see what is needed, download a sample and complete it.'}
+            </p>
           </div>
           <ul className="flex flex-col gap-2.5">
             {clearance.steps.map((step) => (

@@ -28,6 +28,7 @@ const STATUS_TEXT: Record<ClearanceStatus, string> = {
   hold: 'On hold',
   paused: 'Paused',
   locked: 'Locked',
+  closed: 'Closed',
 };
 
 const BELL_ICON: Record<NotificationItem['iconType'], { icon: IconName; className: string }> = {
@@ -67,7 +68,7 @@ function useSearch(query: string): { label: string; results: SearchResult[] }[] 
       label: 'CLEARANCES',
       results: clearances
         .filter((item) => has(item.title, item.department, item.officer))
-        .map((item) => ({ id: item.id, icon: 'clock' as const, title: item.title, note: `${STATUS_TEXT[item.status]} · ${item.progressNote}`, open: () => openClearance(item.id) })),
+        .map((item) => ({ id: item.id, icon: 'clock' as const, title: item.title, note: item.status === 'closed' ? STATUS_TEXT.closed : `${STATUS_TEXT[item.status]} · ${item.progressNote}`, open: () => openClearance(item.id) })),
     },
     {
       label: 'DOCUMENTS',

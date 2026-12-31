@@ -90,6 +90,8 @@ export interface UnitClearance {
   officerId?: string;
   /** Only a draft gives it to this unit, so students are not affected yet. */
   planned?: boolean;
+  /** Set once students have begun it: how many are not yet approved. It closes with the unit. */
+  unfinished?: number;
 }
 
 export interface Unit {
@@ -162,6 +164,9 @@ export const CLEARANCE_PROGRESS: { id: ClearanceId; cleared: number }[] = [
   { id: 'bursary', cleared: 812 },
   { id: 'student-affairs', cleared: 744 },
 ];
+
+/** Students who have begun each published clearance and are not yet approved. */
+export const UNFINISHED: Record<string, number> = { library: 143, department: 278, bursary: 372, 'student-affairs': 440 };
 
 export const JOINED_THIS_WEEK_BASELINE = 38;
 

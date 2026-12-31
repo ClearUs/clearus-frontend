@@ -21,8 +21,8 @@ export default function DocumentReplaceModal({ document }: { document: VaultDocu
     try {
       const asset = await uploadVaultAsset(file);
       const type = (file.name.split('.').pop() ?? '').toUpperCase().replace('JPEG', 'JPG');
-      const clearance = clearances.find((item) => item.steps.some((step) => step.fileName === document.fileName));
-      const step = clearance?.steps.find((item) => item.fileName === document.fileName);
+      const clearance = clearances.find((item) => item.steps.some((step) => step.fileName === document.fileName && step.status !== 'closed'));
+      const step = clearance?.steps.find((item) => item.fileName === document.fileName && item.status !== 'closed');
       if (clearance && step) {
         await clientSubmitClearanceStep(step.id, asset.id);
         submitStep({ clearanceId: clearance.id, stepId: step.id, fileName: file.name, type, size: formatBytes(file.size) });

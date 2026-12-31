@@ -85,6 +85,18 @@ export const INITIAL_NOTIFICATIONS: NotificationItem[] = [
   },
 ];
 
+const CLOSED_NOTICE: NotificationItem = {
+  id: 'closed',
+  short: { title: 'Bursary Clearance: closed', body: 'Nothing more can be handed in.' },
+  group: 'TODAY',
+  time: '09:30',
+  title: 'Bursary Clearance: closed',
+  body: 'Bursary & Student Accounts no longer handles clearances, so you cannot hand in Bursary Clearance. Contact your registry.',
+  isUnread: true,
+  category: 'reminders',
+  iconType: 'returned',
+};
+
 /** Only what would have reached the student by that point in their clearance. */
 export function notificationsFor(state: StudentState): NotificationItem[] {
   switch (state) {
@@ -93,6 +105,9 @@ export function notificationsFor(state: StudentState): NotificationItem[] {
     case 'closing':
     case 'closed':
       return INITIAL_NOTIFICATIONS;
+    // No reminder to upload for a clearance that takes nothing more.
+    case 'unit-closed':
+      return [CLOSED_NOTICE, ...INITIAL_NOTIFICATIONS.filter((item) => item.action?.clearanceId !== 'bursary')];
     case 'returned':
       return INITIAL_NOTIFICATIONS.filter((item) => item.id === 'n5' || item.id === 'n6');
     case 'cleared':

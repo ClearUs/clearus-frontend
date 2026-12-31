@@ -69,7 +69,7 @@ export default function ProfileSettingsContent() {
 
   const department = user.department;
   const cleared = clearances.filter((item) => item.status === 'approved').length;
-  const receipts = clearances.find((item) => item.id === 'bursary')?.steps.filter((step) => step.status !== 'approved' && step.status !== 'in_review').length ?? 0;
+  const receipts = clearances.find((item) => item.id === 'bursary')?.steps.filter((step) => !['approved', 'in_review', 'closed'].includes(step.status)).length ?? 0;
   const domain = institution.domain ?? `${institution.code.toLowerCase()}.clearus.tech`;
   const divider = <span className="h-px bg-[#E2EBE5]" />;
 
@@ -92,7 +92,7 @@ export default function ProfileSettingsContent() {
             <Panel tone="green" className="flex flex-col gap-3.5">
               <PanelTitle>Clearance summary</PanelTitle>
               {[
-                ['Clearances cleared', `${cleared} of ${clearances.length}`],
+                ['Clearances cleared', `${cleared} of ${clearances.filter((item) => item.status !== 'closed').length}`],
                 ['Receipts needed', String(receipts)],
                 ['Deadline', '30 Nov 2026'],
               ].map(([label, value]) => (

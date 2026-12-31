@@ -236,8 +236,13 @@ export default function AdminWorkspaceCoordinator({ institution, profile: initia
   };
 
   const removeUnit = (unit: Unit) => {
+    // Clearances students have begun close with the unit: nothing of theirs waits for review.
+    const closing = unit.clearances.filter((clearance) => clearance.unfinished !== undefined);
+    const closed = new Set<string>(closing.map((clearance) => clearance.id));
     setUnits((current) => current.filter((other) => other.id !== unit.id));
-    record('Unit removed', unit.name, `${unit.name} removed`);
+    setClearances((current) => current.map((clearance) => (closed.has(clearance.id) ? { ...clearance, live: false } : clearance)));
+    setData((current) => ({ ...current, submissions: current.submissions.filter((submission) => !closed.has(submission.clearanceId)) }));
+    record('Unit removed', unit.name, `${unit.name} removed`, closing.length > 0 ? `Closed ${closing.map((clearance) => clearance.name).join(', ')}` : undefined);
     setDialog(null);
     go('units');
     showToast('Unit removed', `${unit.name} is no longer part of your school.`);

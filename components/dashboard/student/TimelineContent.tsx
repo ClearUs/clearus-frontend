@@ -135,7 +135,7 @@ export default function TimelineContent() {
             )}
             <Panel className="flex flex-col gap-3.5">
               <PanelTitle>Typical approval time</PanelTitle>
-              {clearances.map((item) => (
+              {clearances.filter((item) => item.status !== 'closed').map((item) => (
                 <div key={item.id} className="flex items-center justify-between gap-4 text-[14px] leading-[22px]">
                   <span className="text-[#33463A]">{item.title.replace(' Clearance', '')}</span>
                   <span className="font-medium text-[#13241A]">{item.reviewTime}</span>

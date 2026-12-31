@@ -15,6 +15,7 @@ const STATUS: Record<ClearanceStatus, { badge: string; tone: BadgeTone; mark: Ma
   hold: { badge: 'On hold', tone: 'danger', mark: 'returned' },
   paused: { badge: 'Paused', tone: 'muted', mark: 'locked' },
   locked: { badge: 'Locked', tone: 'muted', mark: 'locked' },
+  closed: { badge: 'Closed', tone: 'muted', mark: 'locked' },
 };
 
 const NOTE_COLOR = { green: 'text-[#15803D]', grey: 'text-[#8A9A90]', red: 'text-[#B42318]', amber: 'text-[#B54708]' };
@@ -38,7 +39,7 @@ export function ClearanceHeader({ clearance, children }: { clearance: ClearanceI
           <ClearanceBadge status={clearance.status} />
         </div>
         <p className="text-[13px] leading-5 text-[#5E7165]">
-          {clearance.department} · {clearance.officer}
+          {[clearance.department, clearance.officer].filter(Boolean).join(' · ')}
         </p>
         <p className={cx('text-[13px] leading-5 sm:hidden', NOTE_COLOR[clearance.progressTone])}>{clearance.progressNote}</p>
       </div>
@@ -69,6 +70,8 @@ export function StepRow({ clearance, step, overview = false }: StepRowProps) {
     ? `${step.fileName} · Uploaded ${step.uploadedOn}`
     : step.status === 'paused'
       ? 'Paused after the deadline'
+      : step.status === 'closed'
+        ? 'Nothing more can be handed in'
       : overview || step.hint.includes('5 MB')
         ? step.hint
         : `${step.hint} · up to 5 MB`;
@@ -114,6 +117,7 @@ export function StepRow({ clearance, step, overview = false }: StepRowProps) {
         {step.status === 'in_review' && <StatusBadge tone="soft">In review</StatusBadge>}
         {step.status === 'locked' && <StatusBadge tone="muted">Locked</StatusBadge>}
         {step.status === 'paused' && <StatusBadge tone="muted">Paused</StatusBadge>}
+        {step.status === 'closed' && <StatusBadge tone="muted">Closed</StatusBadge>}
         {step.status === 'approved' && (
           <span className="flex items-center gap-4">
             <span className="text-[13px] leading-5 text-[#15803D]">Approved {step.approvedOn}</span>
@@ -132,11 +136,15 @@ export function StepRow({ clearance, step, overview = false }: StepRowProps) {
 /* ─── Side cards ─── */
 
 export function AboutClearance({ clearance }: { clearance: ClearanceItem }) {
-  const rows = [
-    ['Office', clearance.department],
-    ['Officer', clearance.officer],
-    ...(clearance.approvedOn ? [['Approved', clearance.approvedOn]] : [['Review time', clearance.reviewTime], ['Closes', clearance.closesOn]]),
-  ];
+  // A closed clearance has no officer, review time or closing date left to show.
+  const rows =
+    clearance.status === 'closed'
+      ? [['Office', clearance.department]]
+      : [
+          ['Office', clearance.department],
+          ['Officer', clearance.officer],
+          ...(clearance.approvedOn ? [['Approved', clearance.approvedOn]] : [['Review time', clearance.reviewTime], ['Closes', clearance.closesOn]]),
+        ];
   return (
     <Panel className="flex flex-col gap-3.5">
       <h2 className="font-jakarta text-[16px] font-bold leading-5 text-[#13241A]">About this clearance</h2>
@@ -152,6 +160,17 @@ export function AboutClearance({ clearance }: { clearance: ClearanceItem }) {
 
 export function ClearanceHelp({ clearance, stepId }: { clearance: ClearanceItem; stepId?: string }) {
   const { openDialog } = useStudentPortal();
+  // A closed clearance has no officer any more.
+  if (clearance.status === 'closed') {
+    return (
+      <Panel className="flex flex-col gap-2.5">
+        <h2 className="font-jakarta text-[16px] font-bold leading-5 text-[#13241A]">Need help with this clearance?</h2>
+        <ActionButton variant="outline" className="h-[39px] w-full" onClick={() => openDialog({ type: 'registry' })}>
+          Contact the Registry
+        </ActionButton>
+      </Panel>
+    );
+  }
   return (
     <Panel className="flex flex-col gap-2.5">
       <h2 className="font-jakarta text-[16px] font-bold leading-5 text-[#13241A]">Need help with this clearance?</h2>
