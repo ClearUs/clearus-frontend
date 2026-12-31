@@ -69,7 +69,7 @@ export default function ProfileSettingsContent() {
 
   const department = user.department;
   const cleared = clearances.filter((item) => item.status === 'approved').length;
-  const receipts = clearances.find((item) => item.id === 'bursary')?.steps.filter((step) => step.status !== 'approved' && step.status !== 'in_review').length ?? 0;
+  const receipts = clearances.find((item) => item.id === 'bursary')?.steps.filter((step) => !['approved', 'in_review', 'closed'].includes(step.status)).length ?? 0;
   const domain = institution.domain ?? `${institution.code.toLowerCase()}.clearus.tech`;
   const divider = <span className="h-px bg-[#E2EBE5]" />;
 

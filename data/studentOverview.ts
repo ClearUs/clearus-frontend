@@ -61,7 +61,7 @@ export const OVERVIEW: Record<Exclude<StudentState, 'loading'>, OverviewContentD
     },
     eyebrow: SESSION,
     title: 'Welcome back, {name}',
-    body: 'Your Library and Department clearances are approved. The Registry can tell you what replaces the closed one.',
+    body: 'Your Library and Department clearances are approved. Student Affairs is now open.',
     primary: { label: 'View all clearances', action: { type: 'section', section: 'clearances' } },
     secondary: { label: 'Contact the Registry', action: { type: 'registry' } },
     percent: 67,

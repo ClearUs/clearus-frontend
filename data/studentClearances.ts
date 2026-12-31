@@ -404,8 +404,11 @@ export function clearancesFor(state: StudentState): ClearanceItem[] {
           officer: '',
           progressNote: 'Closed',
           notice: { tone: 'plain', lead: 'This clearance is closed.', body: 'Nothing more can be handed in, and it no longer counts towards your progress. Contact the Registry if you have questions.' },
-          steps: [{ status: 'closed' }, { status: 'closed' }],
+          // What was handed in before it closed stays readable.
+          steps: [{ status: 'closed', fileName: 'Dues_Receipt.pdf', fileMeta: 'PDF · 412 KB', uploadedOn: '20 Oct' }, { status: 'closed' }],
         },
+        // It waited for the closed clearance, so it stops waiting.
+        'student-affairs': { status: 'ready', progressNote: '0 of 2 steps', steps: [{ status: 'pending' }, { status: 'pending' }] },
       });
     default:
       return withChanges({ library: LIBRARY_DONE, department: DEPARTMENT_DONE, bursary: BURSARY_OPEN });

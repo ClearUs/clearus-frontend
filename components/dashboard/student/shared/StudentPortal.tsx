@@ -279,7 +279,7 @@ export function StudentPortalProvider({ institution, user, initialState = 'welco
         const now = new Date();
         const target = clearances.find((item) => item.id === submission.clearanceId);
         const step = target?.steps.find((item) => item.id === submission.stepId);
-        if (!target || !step) return;
+        if (!target || !step || step.status === 'closed') return;
         setClearances((current) => withSubmission(current, submission, now));
         setSent((current) => [...current, submission]);
         setEvents((current) => [

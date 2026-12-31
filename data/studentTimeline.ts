@@ -111,6 +111,16 @@ const FINAL_APPROVALS: TimelineEvent[] = [
   },
 ];
 
+const CLOSED_EVENT: TimelineEvent = {
+  id: 'closed',
+  dateGroup: 'TODAY · 20 OCT 2026',
+  time: '09:30',
+  title: 'Bursary Clearance closed',
+  description: 'The office no longer handles clearances. Nothing more can be handed in.',
+  meta: 'ClearUs',
+  category: 'system',
+};
+
 /** Only what would have happened by that point in the student's clearance. */
 export function timelineFor(state: StudentState): TimelineEvent[] {
   switch (state) {
@@ -118,8 +128,9 @@ export function timelineFor(state: StudentState): TimelineEvent[] {
     case 'in-review':
     case 'closing':
     case 'closed':
-    case 'unit-closed':
       return INITIAL_TIMELINE_EVENTS;
+    case 'unit-closed':
+      return [CLOSED_EVENT, ...INITIAL_TIMELINE_EVENTS.filter((event) => event.category !== 'receipts')];
     case 'returned':
       return INITIAL_TIMELINE_EVENTS.slice(3);
     case 'cleared':

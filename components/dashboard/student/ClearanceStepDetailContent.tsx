@@ -99,7 +99,7 @@ export default function ClearanceStepDetailContent({ clearance, step }: { cleara
               {step.returned.notice}
             </Notice>
           ) : (
-            clearance.id === 'bursary' && clearance.notice && <Notice tone={clearance.notice.tone} lead={clearance.notice.lead}>{clearance.notice.body}</Notice>
+            (clearance.id === 'bursary' || clearance.status === 'closed') && clearance.notice && <Notice tone={clearance.notice.tone} lead={clearance.notice.lead}>{clearance.notice.body}</Notice>
           )}
 
           <section className={CARD}>

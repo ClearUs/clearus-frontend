@@ -136,11 +136,15 @@ export function StepRow({ clearance, step, overview = false }: StepRowProps) {
 /* ─── Side cards ─── */
 
 export function AboutClearance({ clearance }: { clearance: ClearanceItem }) {
-  const rows = [
-    ['Office', clearance.department],
-    ['Officer', clearance.officer],
-    ...(clearance.approvedOn ? [['Approved', clearance.approvedOn]] : [['Review time', clearance.reviewTime], ['Closes', clearance.closesOn]]),
-  ];
+  // A closed clearance has no officer, review time or closing date left to show.
+  const rows =
+    clearance.status === 'closed'
+      ? [['Office', clearance.department]]
+      : [
+          ['Office', clearance.department],
+          ['Officer', clearance.officer],
+          ...(clearance.approvedOn ? [['Approved', clearance.approvedOn]] : [['Review time', clearance.reviewTime], ['Closes', clearance.closesOn]]),
+        ];
   return (
     <Panel className="flex flex-col gap-3.5">
       <h2 className="font-jakarta text-[16px] font-bold leading-5 text-[#13241A]">About this clearance</h2>

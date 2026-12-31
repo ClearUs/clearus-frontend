@@ -77,7 +77,7 @@ export function stepDocuments(clearances: ClearanceItem[]): VaultDocument[] {
           sizeBytes: sizeInBytes(size),
           uploadedAt: fullDate(step.uploadedOn ?? ''),
           usedIn: clearance.title,
-          status: step.status === 'approved' || step.status === 'returned' ? step.status : 'in_review',
+          status: step.status === 'closed' ? 'stored' : step.status === 'approved' || step.status === 'returned' ? step.status : 'in_review',
           reviewedBy: step.approvedOn || step.returned ? clearance.officer : undefined,
           reviewedAt: step.approvedOn ? fullDate(step.approvedOn) : step.returned ? fullDate(step.returned.date) : undefined,
         };
@@ -90,6 +90,7 @@ export function vaultFor(state: StudentState, clearances: ClearanceItem[]): Vaul
   const files = stepDocuments(clearances);
   if (state === 'returned') return [LIBRARY_SLIP, ...files.filter((file) => file.id === 'handover-form')];
   if (state === 'in-review') return [LIBRARY_SLIP, HANDOVER_FORM, ...files.filter((file) => file.usedIn === 'Bursary Clearance')];
+  if (state === 'unit-closed') return [LIBRARY_SLIP, HANDOVER_FORM, PASSPORT, ...files.filter((file) => file.usedIn === 'Bursary Clearance')];
   if (state === 'cleared') return [LIBRARY_SLIP, HANDOVER_FORM, ...files.filter((file) => !['library-slip', 'handover-form'].includes(file.id))];
   return [LIBRARY_SLIP, HANDOVER_FORM, PASSPORT];
 }

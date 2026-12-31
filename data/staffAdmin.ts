@@ -165,6 +165,9 @@ export const CLEARANCE_PROGRESS: { id: ClearanceId; cleared: number }[] = [
   { id: 'student-affairs', cleared: 744 },
 ];
 
+/** Students who have begun each published clearance and are not yet approved. */
+export const UNFINISHED: Record<string, number> = { library: 143, department: 278, bursary: 372, 'student-affairs': 440 };
+
 export const JOINED_THIS_WEEK_BASELINE = 38;
 
 /* ─── Everything waiting, across units ─── */
