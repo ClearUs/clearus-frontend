@@ -27,6 +27,11 @@ export interface AdminCounts {
   waitingByUnit: Record<string, number>;
   /** Unit with the most overdue submissions. */
   slowestUnit?: string;
+  /** These come from the school's own dashboard; the sample school works them out. */
+  clearedPercent?: number;
+  waitingUnits?: number;
+  unstaffed?: { id: string; name: string }[];
+  staleInvites?: number;
 }
 
 interface AdminOverviewContentProps {
@@ -35,6 +40,9 @@ interface AdminOverviewContentProps {
   counts: AdminCounts;
   units: Unit[];
   events: RegistryEvent[];
+  /** Students cleared in each clearance; the sample figures without it. */
+  progress?: { id: string; name: string; cleared: number; total: number }[];
+  eyebrow?: string;
   onOpenAudit: () => void;
   onOpenBuilder: () => void;
   onOpenUnits: (unitId?: string) => void;
@@ -61,15 +69,16 @@ function Bar({ label, percent, className }: { label: string; percent: number; cl
   );
 }
 
-export default function AdminOverviewContent({ greeting, school, counts, units, events, onOpenAudit, onOpenBuilder, onOpenUnits, onOpenOverdue, onUploadList, onAddOfficer }: AdminOverviewContentProps) {
+export default function AdminOverviewContent({ greeting, school, counts, units, events, progress, eyebrow = `Registry · ${SESSION_LABEL}`, onOpenAudit, onOpenBuilder, onOpenUnits, onOpenOverdue, onUploadList, onAddOfficer }: AdminOverviewContentProps) {
   const clearanceName = (id: ClearanceId) => units.flatMap((unit) => unit.clearances).find((clearance) => clearance.id === id)?.name ?? CLEARANCE_NAME[id];
-  const invites = units.flatMap((unit) => unit.officers).filter((officer) => officer.inviteOverdue).length;
+  const clearances = progress ?? CLEARANCE_PROGRESS.map(({ id, cleared }) => ({ id, name: clearanceName(id), cleared, total: counts.students }));
+  const invites = counts.staleInvites ?? units.flatMap((unit) => unit.officers).filter((officer) => officer.inviteOverdue).length;
+  const waitingLong = `${counts.overdue} ${counts.overdue === 1 ? 'submission has' : 'submissions have'}`;
   const attention = [
-    ...units
-      .filter((unit) => unit.officers.length === 0)
+    ...(counts.unstaffed ?? units.filter((unit) => unit.officers.length === 0))
       .map((unit) => ({ id: unit.id, Icon: Alert16Icon, title: `${unit.name} has no officer`, body: 'Students cannot clear this unit.', onClick: () => onOpenUnits(unit.id) })),
     ...(counts.overdue
-      ? [{ id: 'overdue', Icon: Clock16Icon, title: `${counts.overdue} submissions older than 3 days`, body: `Mostly in ${counts.slowestUnit}.`, onClick: onOpenOverdue }]
+      ? [{ id: 'overdue', Icon: Clock16Icon, title: `${counts.overdue} ${counts.overdue === 1 ? 'submission' : 'submissions'} older than 3 days`, body: counts.slowestUnit ? `Mostly in ${counts.slowestUnit}.` : 'Open the queue to see them.', onClick: onOpenOverdue }]
       : []),
     ...(invites
       ? [{ id: 'invites', Icon: Mail16Icon, title: `${invites} officer ${invites === 1 ? 'invite' : 'invites'} not accepted`, body: 'Sent more than 48 hours ago.', onClick: () => onOpenUnits() }]
@@ -84,9 +93,9 @@ export default function AdminOverviewContent({ greeting, school, counts, units, 
   return (
     <PageBody className="gap-8">
       <PageHeader
-        eyebrow={`Registry · ${SESSION_LABEL}`}
+        eyebrow={eyebrow}
         title={greeting}
-        subtitle={`Clearance across all units at ${school}. ${counts.overdue} submissions have been waiting more than 3 days.`}
+        subtitle={`Clearance across all units at ${school}. ${waitingLong} been waiting more than 3 days.`}
         actions={
           <>
             <Button variant="outline" onClick={onOpenAudit}>
@@ -99,9 +108,9 @@ export default function AdminOverviewContent({ greeting, school, counts, units, 
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard icon={<StatStudentsIcon />} info={<InfoIcon />} label="Students registered" value={number(counts.students)} note={`${number(counts.joined)} joined this week`} />
-        <StatCard highlight icon={<StatClearedIcon />} info={<InfoIcon />} label="Fully cleared" value={number(counts.cleared)} note={`${Math.round((counts.cleared / counts.students) * 100)}% of all students`} />
-        <StatCard icon={<StatWaitingIcon />} info={<InfoIcon />} label="Waiting for review" value={number(counts.waiting)} note={`Across ${units.length} units`} />
-        <StatCard icon={<StatOverdueIcon />} info={<InfoIcon />} label="Waiting more than 3 days" value={number(counts.overdue)} note="Needs attention" noteTone="danger" />
+        <StatCard highlight icon={<StatClearedIcon />} info={<InfoIcon />} label="Fully cleared" value={number(counts.cleared)} note={`${counts.clearedPercent ?? (counts.students ? Math.round((counts.cleared / counts.students) * 100) : 0)}% of all students`} />
+        <StatCard icon={<StatWaitingIcon />} info={<InfoIcon />} label="Waiting for review" value={number(counts.waiting)} note={`Across ${counts.waitingUnits ?? units.length} ${(counts.waitingUnits ?? units.length) === 1 ? 'unit' : 'units'}`} />
+        <StatCard icon={<StatOverdueIcon />} info={<InfoIcon />} label="Waiting more than 3 days" value={number(counts.overdue)} note={counts.overdue ? 'Needs attention' : 'Nothing is late'} noteTone={counts.overdue ? 'danger' : 'muted'} />
       </div>
 
       <div className="flex flex-col gap-6 xl:flex-row xl:items-start">
@@ -140,17 +149,17 @@ export default function AdminOverviewContent({ greeting, school, counts, units, 
 
           <Card className="flex flex-col gap-3.5 p-5">
             <h2 className="font-jakarta text-[18px] font-bold leading-[23px] text-[#13241A]">Progress by clearance</h2>
-            {CLEARANCE_PROGRESS.map(({ id, cleared }) => {
-              const percent = (cleared / counts.students) * 100;
+            {clearances.map(({ id, name, cleared, total }) => {
+              const percent = total ? (cleared / total) * 100 : 0;
               return (
                 <div key={id} className="flex flex-col gap-2">
                   <div className="flex items-center justify-between gap-3">
-                    <span className="text-[14px] font-semibold leading-[17px] text-[#13241A]">{clearanceName(id)}</span>
+                    <span className="text-[14px] font-semibold leading-[17px] text-[#13241A]">{name}</span>
                     <span className="text-right text-[13px] leading-4 text-[#5E7165]">
-                      {number(cleared)} of {number(counts.students)} cleared · {Math.round(percent)}%
+                      {number(cleared)} of {number(total)} cleared · {Math.round(percent)}%
                     </span>
                   </div>
-                  <Bar label={clearanceName(id)} percent={percent} className="" />
+                  <Bar label={name} percent={percent} className="" />
                 </div>
               );
             })}

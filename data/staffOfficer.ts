@@ -11,6 +11,11 @@ export type Reviewer = Pick<StaffProfile, 'name' | 'clearanceId'>;
 
 export const SESSION_LABEL = '2025/2026';
 
+/** The small line above a page title. The API has no academic session to show. */
+export const placeLine = (profile: Pick<StaffProfile, 'unit' | 'live'>) => (profile.live ? profile.unit : `${profile.unit} · ${SESSION_LABEL}`);
+
+export const clearanceNameOf = (reviewer: Reviewer, submission?: Submission) => submission?.clearanceName ?? (reviewer.clearanceId ? CLEARANCE_NAME[reviewer.clearanceId] : '');
+
 export type StepStatus = 'approved' | 'in_review' | 'returned' | 'not_started';
 export type StudentStatus = 'in_review' | 'cleared' | 'returned' | 'not_started';
 
@@ -43,6 +48,11 @@ export interface ClearanceStep {
   submitted?: string;
   decided?: string;
   returnReason?: string;
+  /** The uploaded file, when the submission is a real one. */
+  asset?: { id: string; name: string; type: string; previewUrl: string; downloadUrl: string };
+  /** What to check, when it is not worked out from the sample document. */
+  checklist?: string[];
+  canReview?: boolean;
 }
 
 export interface Submission {
@@ -51,6 +61,9 @@ export interface Submission {
   waiting: string;
   waitingHours: number;
   steps: ClearanceStep[];
+  /** Real submissions name their clearance and officer. */
+  clearanceName?: string;
+  officerName?: string;
 }
 
 export interface Decision {
@@ -62,6 +75,8 @@ export interface Decision {
   studentName: string;
   document: string;
   decision: 'approved' | 'returned';
+  stepId?: string;
+  sessionId?: string;
 }
 
 export interface OfficerNotification {
@@ -89,6 +104,10 @@ export interface ClearanceProcess {
   lastPublished?: string;
   studentsInProgress: number;
   steps: ProcessStep[];
+  /** Set when the steps themselves are read later. */
+  stepCount?: number;
+  documentCount?: number;
+  opens?: string;
 }
 
 export const STUDENT_STATUS_CHIP: Record<StudentStatus, { label: string; tone: ChipTone }> = {
@@ -144,19 +163,19 @@ export function demoOfficer(institution: Institution, clearanceId: 'bursary' | '
   };
 }
 
-/** Signed-in staff keep their own identity; the API does not return a title or phone yet. */
+/** Who signed in, until the rest of their record is read from the API. */
 export function officerFromUser(user: User): StaffProfile {
   return {
     name: user.name,
     firstName: user.name.split(/[\s.]+/)[0],
     title: 'Reviewing officer',
-    unit: user.department,
-    unitShort: user.department,
+    unit: '',
+    unitShort: '',
     role: 'Reviewing officer',
     staffId: user.staffId ?? user.id,
     email: user.email,
     phone: '',
-    clearanceId: 'bursary',
+    live: true,
   };
 }
 
@@ -348,6 +367,14 @@ export const RETURN_REASONS = [
   { label: 'Wrong document', message: 'This is not the document we asked for. Please check the step and upload the correct one.' },
 ];
 
+/** The same reasons, worded for any document and any session. */
+const ANY_DOCUMENT: Record<string, string> = {
+  'Blurry or unreadable': 'This document is too blurry to read. Please upload a clearer scan or photo.',
+  'Wrong session': 'This document is not for the current session. Please upload the one for this session.',
+  'Wrong amount': 'The amount on this document does not match the required amount. Please upload the correct one.',
+};
+export const LIVE_RETURN_REASONS = RETURN_REASONS.map((reason) => ({ ...reason, message: ANY_DOCUMENT[reason.label] ?? reason.message }));
+
 export function checklistFor(step: ClearanceStep): string[] {
   if (step.kind === 'signoff') {
     return [
@@ -496,6 +523,10 @@ export interface StudentClearance {
   name: string;
   officer: string;
   steps: { id: string; title: string; status: StepStatus }[];
+  /** The student's own copy of a real clearance. */
+  sessionId?: string;
+  /** The person looking may open this one. */
+  own?: boolean;
 }
 
 const OTHER_STEPS: Record<string, string[]> = {

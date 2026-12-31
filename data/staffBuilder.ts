@@ -25,6 +25,8 @@ export interface BuilderStep {
   fileTypes: FileType[];
   maxMb: number;
   sample?: string;
+  /** The stored file behind `sample`, on a school's own data. */
+  sampleId?: string;
   required: boolean;
   fromVault: boolean;
   /** What the officer confirms on a sign-off step. */
@@ -38,6 +40,8 @@ export interface ClearanceContent {
   officerId?: string;
   /** Id of the clearance that has to be finished first. */
   opensAfter?: string;
+  /** More clearances that have to be finished first. The editor shows one and keeps the rest. */
+  alsoAfter?: string[];
   steps: BuilderStep[];
 }
 
@@ -53,7 +57,14 @@ export interface BuilderClearance {
   publishedAt: number;
   /** Students who have finished it. */
   completed: number;
+  /** What the school's own API holds. The sample school saves nothing. */
+  saved?: ClearanceContent;
+  /** Students who have begun it. From then on its settings and steps are fixed. */
+  sessions?: number;
+  inProgress?: number;
 }
+
+export const sameContent = (a: ClearanceContent, b: ClearanceContent) => JSON.stringify(a) === JSON.stringify(b);
 
 let created = 0;
 export const newId = (kind: string) => `${kind}-${(created += 1)}-${Date.now().toString(36)}`;
@@ -189,7 +200,11 @@ export interface Problems {
   steps: Record<string, StepProblem>;
 }
 
-export function findProblems(clearance: BuilderClearance, clearances: BuilderClearance[], units: Unit[]): Problems {
+/**
+ * `live` follows the rules of the school's own API: a form needs its sample file, a
+ * sign-off has no checklist, and only publishing needs an officer and open prerequisites.
+ */
+export function findProblems(clearance: BuilderClearance, clearances: BuilderClearance[], units: Unit[], live?: 'save' | 'publish'): Problems {
   const { draft } = clearance;
   const problems: Problems = { count: 0, summary: [], steps: {} };
   const name = draft.name.trim().toLowerCase();
@@ -198,7 +213,9 @@ export function findProblems(clearance: BuilderClearance, clearances: BuilderCle
   if (!name) problems.name = 'Give this clearance a name';
   else if (clearances.some((other) => other.id !== clearance.id && [other.draft, other.published].some((content) => content?.name.trim().toLowerCase() === name))) problems.name = 'Another clearance already has this name';
   if (!unit) problems.unit = 'Choose a unit';
-  else if (!unit.officers.some((officer) => officer.id === draft.officerId)) problems.officer = 'Choose a reviewing officer';
+  else if (live) {
+    if (live === 'publish' && unit.needsOfficer) problems.officer = 'Add an officer who can review';
+  } else if (!unit.officers.some((officer) => officer.id === draft.officerId)) problems.officer = 'Choose a reviewing officer';
   for (const problem of [problems.name, problems.unit, problems.officer]) {
     if (problem) {
       problems.count += 1;
@@ -206,10 +223,20 @@ export function findProblems(clearance: BuilderClearance, clearances: BuilderCle
     }
   }
 
+  const blockers = live === 'publish' ? clearances.filter((other) => !other.live && [draft.opensAfter, ...(draft.alsoAfter ?? [])].includes(other.id)) : [];
+  blockers.forEach((other) => {
+    problems.count += 1;
+    problems.summary.push(`Publish ${nameOf(other.draft)} first, because this one opens after it.`);
+  });
+
   draft.steps.forEach((item, index) => {
     const found: StepProblem = {};
     const needs: string[] = [];
-    if (item.type === 'form') {
+    if (item.type === 'form' && live && !item.sampleId) {
+      found.type = 'Attach the form students download and fill in';
+      needs.push('the form to fill in');
+    }
+    if (item.type === 'form' && !live) {
       problems.count += 1;
       problems.steps[item.id] = { type: 'Setting up a form isn’t ready yet. Choose another step type to publish this step.' };
       problems.summary.push(`Step ${index + 1} is a form, which can’t be published yet.`);
@@ -223,7 +250,7 @@ export function findProblems(clearance: BuilderClearance, clearances: BuilderCle
       found.instructions = 'Add instructions so students know what to do';
       needs.push('instructions for students');
     }
-    if (item.type === 'signoff' && !item.checklist.some((check) => check.text.trim())) {
+    if (!live && item.type === 'signoff' && !item.checklist.some((check) => check.text.trim())) {
       found.checklist = 'Add at least one thing for the officer to confirm';
       needs.push('something for the officer to confirm');
     }
@@ -246,6 +273,7 @@ export const tidy = (content: ClearanceContent): ClearanceContent => ({
     title: item.title.trim(),
     instructions: item.instructions.trim(),
     sample: item.type === 'signoff' ? undefined : item.sample,
+    ...('sampleId' in item && { sampleId: item.type === 'signoff' ? undefined : item.sampleId }),
     checklist: item.type === 'signoff' ? item.checklist.map((check) => ({ ...check, text: check.text.trim() })).filter((check) => check.text) : [],
   })),
 });
@@ -328,4 +356,8 @@ export function withClearances(units: Unit[], clearances: BuilderClearance[]): U
   }));
 }
 
-export const officerIn = (unit: Unit | undefined, officerId?: string) => unit?.officers.find((officer) => officer.id === officerId);
+const canReview = (unit: Unit, permissions: string[] | null) => (permissions ?? unit.permissions).includes('approve_clearance');
+
+/** On a school's own data nobody is picked: any officer of the unit who may review can. */
+export const officerIn = (unit: Unit | undefined, officerId?: string) =>
+  unit?.catalog ? unit.officers.find((officer) => officer.status === 'active' && canReview(unit, officer.permissions)) : unit?.officers.find((officer) => officer.id === officerId);

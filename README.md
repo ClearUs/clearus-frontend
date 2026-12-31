@@ -293,7 +293,9 @@ proxy.ts          School subdomain routing
 | Registration by school email | Connected. The API emails the code after the account exists, so with demo mode off it comes last, and the form also asks for a matric number |
 | Registration by matric number | Connected. The API does not return the student's name or department, so they type them in |
 | Student portal | Connected: clearances, steps, uploads, vault, search, notifications, phone, email and password |
-| Officer and admin workspaces, clearance builder | Sample data; changes are not saved |
+| Officer workspace | Connected: dashboard, queue, reviews, processes, students, reminders, activity and settings |
+| Admin workspace | Connected: dashboard, queue, units, officers, students, list upload, invitations and audit log |
+| Clearance builder | Connected. The API has no drafts or versions of a published clearance, so publishing saves straight away. Once students begin a clearance only new steps can be added |
 | Invites | Connected for staff and students, in [`lib/invites.ts`](lib/invites.ts). Links need `uid` and `token`. Only a Registry admin can send a new link |
 | Password reset | Connected with an emailed 6-digit code. The emailed link in the design only works in demo mode |
 | School directory | Waiting for the API. Empty in production. Connect in [`lib/schools.ts`](lib/schools.ts) |

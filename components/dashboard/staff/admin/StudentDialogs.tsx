@@ -7,7 +7,7 @@ import { Field, SelectField } from '@/components/dashboard/staff/shared/StaffFor
 import { MATRIC_LENGTH } from '@/data/staffAdmin';
 import { DEPARTMENTS } from '@/data/staffOfficer';
 import { downloadCsv } from '@/lib/csv';
-import { LIST_COLUMNS, ListError, checkStudentList, isEmail, type CheckedList, type ListedStudent } from '@/lib/studentList';
+import { LIST_COLUMNS, MAX_BYTES, ListError, checkStudentList, isEmail, type CheckedList, type ListedStudent } from '@/lib/studentList';
 
 const BODY = 'text-[14px] leading-[21px] text-[#5E7165]';
 
@@ -23,27 +23,46 @@ interface StudentDialogProps {
 
 /* ─── One student ─── */
 
-export function AddStudentDialog({ registered, emailEnding, onClose, onAdd }: StudentDialogProps & { onAdd: (student: ListedStudent) => void }) {
+type StudentErrors = Partial<Record<'name' | 'matric' | 'level' | 'email' | 'department', string>>;
+
+/** On a school's own data the departments and levels come from the API, which also checks the student. */
+interface LiveStudentForm {
+  departments: { value: string; label: string }[];
+  levels: string[];
+  busy: boolean;
+  /** What the API refused about the last try. */
+  refused: StudentErrors;
+}
+
+export function AddStudentDialog({ registered, emailEnding, onClose, onAdd, live }: Partial<StudentDialogProps> & { onClose: () => void; onAdd: (student: ListedStudent) => void; live?: LiveStudentForm }) {
   const [values, setValues] = useState({ name: '', matric: '', level: '', email: '', department: '' });
-  const [errors, setErrors] = useState<Partial<typeof values>>({});
+  const [ownErrors, setErrors] = useState<StudentErrors>({});
+  // Typing in a field clears what was refused about it.
+  const [changed, setChanged] = useState<StudentErrors>({});
+  const errors: StudentErrors = { ...live?.refused, ...changed, ...ownErrors };
 
   const set = (key: keyof typeof values) => (value: string) => {
     setValues({ ...values, [key]: value });
-    setErrors({ ...errors, [key]: undefined });
+    setErrors({ ...ownErrors, [key]: undefined });
+    setChanged({ ...changed, [key]: '' });
   };
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     const student = { name: values.name.trim(), matric: values.matric.trim().toUpperCase(), email: values.email.trim().toLowerCase(), department: values.department, level: Number(values.level) };
-    const found: typeof errors = {};
+    const found: StudentErrors = {};
     if (!student.name) found.name = 'Enter the student’s full name.';
-    if (student.matric.length < MATRIC_LENGTH) found.matric = 'Enter the full matric number.';
-    else if (registered.has(student.matric)) found.matric = 'This matric number is already registered.';
+    if (live ? !student.matric : student.matric.length < MATRIC_LENGTH) found.matric = 'Enter the full matric number.';
+    else if (registered?.has(student.matric)) found.matric = 'This matric number is already registered.';
     if (!values.level) found.level = 'Select a level.';
-    if (!isEmail(student.email) || !student.email.endsWith(emailEnding)) found.email = `Use the school email ending ${emailEnding}.`;
+    if (live) {
+      if (!isEmail(student.email)) found.email = 'Enter the student’s school email.';
+    } else if (!isEmail(student.email) || !student.email.endsWith(emailEnding ?? '')) found.email = `Use the school email ending ${emailEnding}.`;
     if (!student.department) found.department = 'Select a department.';
     setErrors(found);
-    if (Object.keys(found).length === 0) onAdd(student);
+    if (Object.keys(found).length > 0) return;
+    setChanged({});
+    onAdd(student);
   };
 
   return (
@@ -58,17 +77,63 @@ export function AddStudentDialog({ registered, emailEnding, onClose, onAdd }: St
             placeholder="Select level"
             value={values.level}
             error={errors.level}
-            options={[100, 200, 300, 400, 500, 600].map((level) => ({ value: String(level), label: `${level} level` }))}
+            options={(live?.levels ?? ['100', '200', '300', '400', '500', '600']).map((level) => ({ value: level, label: `${level} level` }))}
             onChange={set('level')}
           />
         </div>
         <Field type="email" label="School email" value={values.email} error={errors.email} onChange={(event) => set('email')(event.target.value)} />
-        <SelectField label="Department" placeholder="Select department" value={values.department} error={errors.department} options={DEPARTMENTS.map((name) => ({ value: name, label: name }))} onChange={set('department')} />
+        <SelectField label="Department" placeholder="Select department" value={values.department} error={errors.department} options={live?.departments ?? DEPARTMENTS.map((name) => ({ value: name, label: name }))} onChange={set('department')} />
         <DialogActions>
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit">Add student</Button>
+          <Button type="submit" disabled={live?.busy}>
+            Add student
+          </Button>
+        </DialogActions>
+      </form>
+    </DialogWindow>
+  );
+}
+
+/** For a student who has not joined, because the invitation went to a wrong address. */
+export function CorrectEmailDialog({ name, email, busy, refused, onClose, onSave }: { name: string; email: string; busy: boolean; refused?: string; onClose: () => void; onSave: (email: string) => void }) {
+  const [value, setValue] = useState(email);
+  const [error, setError] = useState<string>();
+  const [dirty, setDirty] = useState(false);
+
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault();
+    const address = value.trim().toLowerCase();
+    if (!isEmail(address)) return setError('Enter the student’s school email.');
+    if (address === email.toLowerCase()) return setError('This is the email we already have.');
+    setDirty(false);
+    onSave(address);
+  };
+
+  return (
+    <DialogWindow showClose title="Correct email" top={190} onClose={onClose}>
+      <form noValidate onSubmit={submit} className="contents">
+        <p className={BODY}>{name} has not joined yet. We’ll send a new invitation to the address you save here.</p>
+        <Field
+          data-autofocus
+          type="email"
+          label="School email"
+          value={value}
+          error={error ?? (dirty ? undefined : refused)}
+          onChange={(event) => {
+            setValue(event.target.value);
+            setError(undefined);
+            setDirty(true);
+          }}
+        />
+        <DialogActions>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={busy}>
+            Save and send
+          </Button>
         </DialogActions>
       </form>
     </DialogWindow>
@@ -100,7 +165,16 @@ const PROBLEM_COLUMNS = [
   { label: 'Problem', width: 234 },
 ];
 
-export function UploadListDialog({ registered, emailEnding, onClose, onImport }: StudentDialogProps & { onImport: (students: ListedStudent[]) => void }) {
+/** On a school's own data the API reads the file, both to check it and to import it. */
+interface LiveList {
+  busy: boolean;
+  check: (file: File) => Promise<CheckedList>;
+  explain: (error: unknown) => string;
+  onImport: (file: File) => void;
+}
+
+export function UploadListDialog({ registered, emailEnding, onClose, onImport, live }: Partial<StudentDialogProps> & { onClose: () => void; onImport?: (students: ListedStudent[]) => void; live?: LiveList }) {
+  const chosen = useRef<File | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const [list, setList] = useState<CheckedList | null>(null);
   const [checking, setChecking] = useState(false);
@@ -113,12 +187,14 @@ export function UploadListDialog({ registered, emailEnding, onClose, onImport }:
     setReading(true);
     setRefused(null);
     try {
-      setList(await checkStudentList(file, { registered, emailEnding, matricLength: MATRIC_LENGTH }));
+      chosen.current = file;
+      if (live && file.size > MAX_BYTES) throw new ListError('This file is over 5 MB. Split it into smaller lists and try again.');
+      setList(await (live ? live.check(file) : checkStudentList(file, { registered: registered ?? new Set(), emailEnding: emailEnding ?? '', matricLength: MATRIC_LENGTH })));
       setChecking(true);
     } catch (error) {
       setList(null);
       setChecking(false);
-      setRefused({ fileName: file.name, reason: error instanceof ListError ? error.message : 'Something went wrong while reading it. Try again.' });
+      setRefused({ fileName: file.name, reason: error instanceof ListError ? error.message : live ? live.explain(error) : 'Something went wrong while reading it. Try again.' });
     } finally {
       setReading(false);
     }
@@ -144,8 +220,9 @@ export function UploadListDialog({ registered, emailEnding, onClose, onImport }:
 
   if (checking && list) {
     const { ready, problems, alreadyRegistered } = list;
+    const count = list.readyCount ?? ready.length;
     const totals = [
-      { value: ready.length, label: 'Ready to import', bad: false },
+      { value: count, label: 'Ready to import', bad: false },
       { value: alreadyRegistered, label: 'Already registered, will be skipped', bad: false },
       { value: problems.length, label: 'Have errors, will not be imported', bad: problems.length > 0 },
     ];
@@ -209,8 +286,8 @@ export function UploadListDialog({ registered, emailEnding, onClose, onImport }:
           <Button variant="outline" onClick={() => setChecking(false)}>
             Back
           </Button>
-          <Button disabled={ready.length === 0} onClick={() => onImport(ready)}>
-            Import {number(ready.length)} {ready.length === 1 ? 'student' : 'students'}
+          <Button disabled={count === 0 || live?.busy} onClick={() => (live ? chosen.current && live.onImport(chosen.current) : onImport?.(ready))}>
+            Import {number(count)} {count === 1 ? 'student' : 'students'}
           </Button>
         </DialogActions>
       </DialogWindow>
