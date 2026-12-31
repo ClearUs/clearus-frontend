@@ -121,14 +121,38 @@ Put these in `.env.local`. All are optional in development.
 | Variable | Purpose |
 | --- | --- |
 | `NEXT_PUBLIC_APP_DOMAIN` | Main domain, such as `clearus.tech`. Turns on school subdomains. |
-| `NEXT_PUBLIC_API_DOMAIN` | API domain. Each school's API is at `<school>-api.<domain>`. |
+| `NEXT_PUBLIC_API_DOMAIN` | API domain. Each school's API is at `<school>-<label>.<domain>`. |
+| `NEXT_PUBLIC_API_LABEL` | API label, `api` by default. Set to `staging-api` on staging, for `futo-staging-api.clearus.tech`. |
+| `NEXT_PUBLIC_DEMO_MODE` | `false` turns demo mode off, so the site uses the real API. On by default. |
 | `NEXT_PUBLIC_API_BASE_URL` | API address to use when no school is known. |
 | `NEXT_PUBLIC_DEV_MODE` | `true` or `false` to force simulated responses on or off. Has no effect while demo mode is on. |
 
 ### Demo mode
 
 > [!WARNING]
-> `TEMPORARY_PRESENTATION_DEMO_MODE` in [`lib/mode.ts`](lib/mode.ts) is currently `true`. It opens the dashboards without signing in, in production too. Set it to `false` before real users sign in.
+> `TEMPORARY_PRESENTATION_DEMO_MODE` in [`lib/mode.ts`](lib/mode.ts) is on unless `NEXT_PUBLIC_DEMO_MODE` is `false`. It opens the dashboards without signing in, in production too. Turn it off before real users sign in.
+
+### Deployments
+
+| Branch | Site | Demo mode | API |
+| --- | --- | --- | --- |
+| `prod` | `clearus.tech` | Set by the team | `api` label |
+| `staging` | `staging.clearus.tech` | Off | `staging-api` label |
+| `main` | None. Pull requests merge here | | |
+
+The staging branch needs its own values in Vercel, set for that branch only:
+
+```bash
+NEXT_PUBLIC_APP_DOMAIN=staging.clearus.tech
+NEXT_PUBLIC_API_DOMAIN=clearus.tech
+NEXT_PUBLIC_API_LABEL=staging-api
+NEXT_PUBLIC_API_BASE_URL=https://staging-api.clearus.tech
+NEXT_PUBLIC_DEMO_MODE=false
+```
+
+Schools have their own subdomain, so Vercel needs `staging.clearus.tech` and `*.staging.clearus.tech` on the `staging` branch. These values are built into the site: redeploy after changing one. Search engines are kept off every site except `clearus.tech`.
+
+**To release:** open a pull request from `main` into `staging` and test it there. Then open one from `staging` into `prod`. Merge both with a merge commit, so the branches keep the same history.
 
 ### Scripts
 

@@ -9,9 +9,9 @@
  *  - API calls gracefully fall back to mock/simulated states if DB or endpoints are unseeded/offline.
  * 
  * TO RESTORE STRICT PRODUCTION & AUTHENTICATION AFTER THE PRESENTATION:
- *  - Simply set `TEMPORARY_PRESENTATION_DEMO_MODE` to `false` below.
+ *  - Set NEXT_PUBLIC_DEMO_MODE to `false` for that deployment and redeploy it.
  */
-export const TEMPORARY_PRESENTATION_DEMO_MODE = true;
+export const TEMPORARY_PRESENTATION_DEMO_MODE: boolean = process.env.NEXT_PUBLIC_DEMO_MODE !== 'false';
 
 export const DEMO_UNIVERSITY_NAME = 'Demo University';
 export const DEMO_UNIVERSITY_DOMAIN = 'youruniversity.clearus.tech';

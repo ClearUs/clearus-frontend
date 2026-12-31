@@ -17,7 +17,7 @@ export default async function SelectUniversityPage() {
       const known = INSTITUTIONS[order(school.name)];
       const name = known?.name ?? school.name;
       const city = school.city && !name.includes(school.city) ? `${school.city}, ` : '';
-      return { code: known?.code ?? school.code, name, place: `${city}${school.state} State, Nigeria`.replace('Abuja State', 'Abuja'), crest: school.crest };
+      return { code: known?.code ?? school.code, name, place: school.state ? `${city}${school.state} State, Nigeria`.replace('Abuja State', 'Abuja') : 'Nigeria', crest: school.crest };
     });
   return <SelectUniversity schools={choices} />;
 }
