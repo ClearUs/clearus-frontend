@@ -1,4 +1,4 @@
-import { apiRequest } from './client';
+import { apiRequest } from './request';
 
 export interface RegisterStudentPayload {
   email: string;

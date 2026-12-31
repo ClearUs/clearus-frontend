@@ -124,6 +124,7 @@ Put these in `.env.local`. All are optional in development.
 | `NEXT_PUBLIC_API_DOMAIN` | API domain. Each school's API is at `<school>-<label>.<domain>`. |
 | `NEXT_PUBLIC_API_LABEL` | API label, `api` by default. Set to `staging-api` on staging, for `futo-staging-api.clearus.tech`. |
 | `NEXT_PUBLIC_DEMO_MODE` | `false` turns demo mode off, so the site uses the real API. On by default. |
+| `VISITOR_ADDRESS_SECRET` | Secret shared with the API, for signing the visitor's address. Server only: never add `NEXT_PUBLIC_`. Without it, no address is sent. See [Visitor address](#visitor-address). |
 | `NEXT_PUBLIC_API_BASE_URL` | API address to use when no school is known. |
 | `NEXT_PUBLIC_DEV_MODE` | `true` or `false` to force simulated responses on or off. Has no effect while demo mode is on. |
 
@@ -245,6 +246,18 @@ On a school's subdomain these addresses open one thing. Someone who has to sign 
 | `/staff/clearances/{session_id}/steps/{step_id}` | One step of it |
 | `/staff/units/{unit_id}` | A unit, for admins |
 
+### Visitor address
+
+The API sees this app's address, not the visitor's. With `VISITOR_ADDRESS_SECRET` set, each request made for a visitor carries:
+
+| Header | Value |
+| --- | --- |
+| `X-Visitor-Address` | The visitor's IPv4 or IPv6 address |
+| `X-Visitor-Timestamp` | Unix time in seconds |
+| `X-Visitor-Signature` | HMAC-SHA256 of `{timestamp}.{address}` with the secret, in hex |
+
+The API should use the address only when the signature matches and the timestamp is a few minutes old at most. The address comes from `x-real-ip`, which Vercel sets. Do not set the secret on a host that lets visitors send that header themselves.
+
 ### Getting an account
 
 ```mermaid
@@ -310,7 +323,7 @@ proxy.ts          School subdomain routing
 | Clearance builder | Connected. The API has no drafts or versions of a published clearance, so publishing saves straight away. Once students begin a clearance only new steps can be added |
 | Invites | Connected for staff and students, in [`lib/invites.ts`](lib/invites.ts). Links need `uid` and `token`. Only a Registry admin can send a new link |
 | Password reset | Connected with an emailed 6-digit code. The emailed link in the design only works in demo mode |
-| School directory | Waiting for the API. Empty in production. Connect in [`lib/schools.ts`](lib/schools.ts) |
+| School directory | Connected, in [`lib/schools.ts`](lib/schools.ts). A school also needs an entry in [`data/institution.tsx`](data/institution.tsx) before its pages open |
 | Not in the API yet | Certificates, messages to officers, deadline extensions, school requests, sign-out of other devices |
 | Emails | Templates ready for the backend. See [`emails/README.md`](emails/README.md) |
 
