@@ -33,7 +33,7 @@ export interface OverviewContentData {
   /** Share cleared, in per cent; null when it could not be loaded. */
   percent: number | null;
   activity: { title: string; meta: string; tone?: 'red' }[];
-  files: { name: string; meta: string; badge?: string }[];
+  files: { id?: string; name: string; meta: string; badge?: string }[];
   prepare?: { name: string; clearance: string }[];
 }
 

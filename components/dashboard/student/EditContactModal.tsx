@@ -2,12 +2,21 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { useStudentPortal, type ContactDetails } from '@/components/dashboard/student/shared/StudentPortal';
-import { ActionButton, FormDialog, LinkButton, TextField } from '@/components/dashboard/student/shared/StudentUI';
+import { ActionButton, FormDialog, LinkButton, PasswordField, TextField } from '@/components/dashboard/student/shared/StudentUI';
+import { api, reasonOf } from '@/lib/live/api';
 
 const EMPTY = ['', '', '', '', '', ''];
 
-function VerifyEmail({ onVerified }: { onVerified: () => void }) {
+interface VerifyEmailProps {
+  /** Rejects when the code is wrong. */
+  onVerify: (code: string) => Promise<void>;
+  onResend: () => Promise<void>;
+}
+
+function VerifyEmail({ onVerify, onResend }: VerifyEmailProps) {
   const { closeDialog } = useStudentPortal();
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
   const [digits, setDigits] = useState(EMPTY);
   const [wait, setWait] = useState(60);
   const boxes = useRef<(HTMLInputElement | null)[]>([]);
@@ -18,9 +27,32 @@ function VerifyEmail({ onVerified }: { onVerified: () => void }) {
     return () => clearTimeout(timer);
   }, [wait]);
 
+  const verify = async () => {
+    setBusy(true);
+    try {
+      await onVerify(digits.join(''));
+    } catch (problem) {
+      setBusy(false);
+      setDigits(EMPTY);
+      boxes.current[0]?.focus();
+      setError(reasonOf(problem));
+    }
+  };
+
+  const resend = async () => {
+    setDigits(EMPTY);
+    setError('');
+    setWait(60);
+    await onResend().catch((problem) => {
+      setWait(0);
+      setError(reasonOf(problem));
+    });
+  };
+
   const enter = (text: string, from: number) => {
     const typed = text.replace(/\D/g, '').slice(0, 6 - from);
     if (!typed) return;
+    setError('');
     setDigits((current) => current.map((digit, index) => typed[index - from] ?? digit));
     boxes.current[Math.min(5, from + typed.length)]?.focus();
   };
@@ -37,7 +69,7 @@ function VerifyEmail({ onVerified }: { onVerified: () => void }) {
           <ActionButton variant="ghost" onClick={closeDialog}>
             Cancel
           </ActionButton>
-          <ActionButton disabled={digits.some((digit) => !digit)} onClick={onVerified}>
+          <ActionButton disabled={busy || digits.some((digit) => !digit)} onClick={verify}>
             Verify
           </ActionButton>
         </>
@@ -68,19 +100,17 @@ function VerifyEmail({ onVerified }: { onVerified: () => void }) {
           />
         ))}
       </div>
+      {error && (
+        <p role="alert" className="text-center text-[13px] leading-5 text-[#B42318]">
+          {error}
+        </p>
+      )}
       <p className="flex items-center justify-center gap-1.5 text-[13px] leading-5 text-[#5E7165]">
         Did not get a code?
         {wait > 0 ? (
           <span className="text-[14px] font-medium leading-[22px] text-[#8A9A90]">Resend in 00:{String(wait).padStart(2, '0')}</span>
         ) : (
-          <LinkButton
-            onClick={() => {
-              setDigits(EMPTY);
-              setWait(60);
-            }}
-          >
-            Resend code
-          </LinkButton>
+          <LinkButton onClick={resend}>Resend code</LinkButton>
         )}
       </p>
     </FormDialog>
@@ -88,9 +118,11 @@ function VerifyEmail({ onVerified }: { onVerified: () => void }) {
 }
 
 export default function EditContactModal() {
-  const { contact, saveContact, closeDialog, showToast } = useStudentPortal();
+  const { live, contact, saveContact, closeDialog, showToast } = useStudentPortal();
   const [draft, setDraft] = useState<ContactDetails>(contact);
-  const [errors, setErrors] = useState<Partial<ContactDetails>>({});
+  const [password, setPassword] = useState('');
+  const [errors, setErrors] = useState<Partial<ContactDetails> & { password?: string }>({});
+  const [saving, setSaving] = useState(false);
   const [verifying, setVerifying] = useState(false);
 
   const finish = () => {
@@ -99,18 +131,49 @@ export default function EditContactModal() {
     showToast({ tone: 'success', title: 'Changes saved', body: 'Your contact details were updated.' });
   };
 
-  const save = (event: React.FormEvent) => {
+  const email = draft.email.trim();
+  const phone = draft.phone.trim();
+  const newEmail = email !== contact.email;
+  const requestCode = () => api.post('/core/users/me/email/request-code/', { new_email: email, current_password: password });
+
+  const save = async (event: React.FormEvent) => {
     event.preventDefault();
-    const found: Partial<ContactDetails> = {};
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(draft.email.trim())) found.email = 'Enter a complete email, for example name@student.futo.edu.ng';
-    if (!/^\+?[\d\s-]{10,17}$/.test(draft.phone.trim())) found.phone = 'Enter a complete phone number, for example +234 803 555 0142';
+    const found: Partial<ContactDetails> & { password?: string } = {};
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) found.email = 'Enter a complete email, for example name@student.futo.edu.ng';
+    // An account may have no phone number yet, and that is fine until one is typed.
+    if (!/^\+?[\d\s-]{10,17}$/.test(phone) && !(live && !phone && !contact.phone)) found.phone = 'Enter a complete phone number, for example +234 803 555 0142';
+    if (live && newEmail && !password) found.password = 'Enter your password to change your email.';
     setErrors(found);
-    if (found.email || found.phone) return;
-    if (draft.email.trim() !== contact.email) setVerifying(true);
-    else finish();
+    if (found.email || found.phone || found.password) return;
+    if (!live) return newEmail ? setVerifying(true) : finish();
+    setSaving(true);
+    let part: 'phone' | 'password' = 'phone';
+    try {
+      if (phone !== contact.phone) await api.patch('/core/users/me/', { phone_number: phone });
+      part = 'password';
+      if (newEmail) {
+        await requestCode();
+        setVerifying(true);
+      } else finish();
+    } catch (problem) {
+      setErrors({ [part]: reasonOf(problem) });
+    }
+    setSaving(false);
   };
 
-  if (verifying) return <VerifyEmail onVerified={finish} />;
+  if (verifying) {
+    return (
+      <VerifyEmail
+        onVerify={async (code) => {
+          if (live) await api.post('/core/users/me/email/verify/', { code });
+          finish();
+        }}
+        onResend={async () => {
+          if (live) await requestCode();
+        }}
+      />
+    );
+  }
 
   return (
     <FormDialog
@@ -123,7 +186,7 @@ export default function EditContactModal() {
           <ActionButton variant="ghost" onClick={closeDialog}>
             Cancel
           </ActionButton>
-          <ActionButton type="submit" form="edit-contact" disabled={!!errors.email || !!errors.phone}>
+          <ActionButton type="submit" form="edit-contact" disabled={saving || !!errors.email || !!errors.phone || !!errors.password}>
             Save changes
           </ActionButton>
         </>
@@ -154,6 +217,19 @@ export default function EditContactModal() {
             setErrors({ ...errors, phone: undefined });
           }}
         />
+        {/* Not in the design: the API asks for the password before it changes an email. */}
+        {live && newEmail && (
+          <PasswordField
+            label="Current password"
+            value={password}
+            autoComplete="current-password"
+            error={errors.password}
+            onChange={(value) => {
+              setPassword(value);
+              setErrors({ ...errors, password: undefined });
+            }}
+          />
+        )}
       </form>
     </FormDialog>
   );

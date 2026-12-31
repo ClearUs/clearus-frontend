@@ -54,7 +54,7 @@ function EventRow({ event, last }: { event: TimelineEvent; last: boolean }) {
         {event.attachedDocName && (
           <button
             type="button"
-            onClick={() => openDocument(event.attachedDocName!)}
+            onClick={() => openDocument(event.attachedDocId ?? event.attachedDocName!)}
             className={cx('flex h-[38px] w-fit max-w-full cursor-pointer items-center gap-2 rounded-[10px] border border-[#E2EBE5] bg-[#F7FBF8] px-3 text-[13px] leading-5 text-[#33463A] transition-colors hover:border-[#C9D8CE]', FOCUS)}
           >
             <Icon name="fileText" size={16} className="text-[#15803D]" />
@@ -67,7 +67,7 @@ function EventRow({ event, last }: { event: TimelineEvent; last: boolean }) {
 }
 
 export default function TimelineContent() {
-  const { events, clearances, openDialog, showToast } = useStudentPortal();
+  const { live, events, clearances, openDialog, showToast } = useStudentPortal();
   const [filter, setFilter] = useState<Filter>('all');
   const count = (category: Filter) => events.filter((event) => event.category === category).length;
 
@@ -110,8 +110,9 @@ export default function TimelineContent() {
 
   const shown = events.filter((event) => filter === 'all' || event.category === filter);
   const days = [...new Set(shown.map((event) => event.dateGroup))];
-  const bursary = clearances.find((item) => item.id === 'bursary');
+  const bursary = clearances.find((item) => (live ? item.steps.some((step) => step.status === 'pending') : item.id === 'bursary'));
   const next = bursary?.steps.find((step) => step.status === 'pending');
+  const timed = clearances.filter((item) => item.status !== 'closed' && item.reviewTime);
 
   return (
     <StudentPage className="gap-5">
@@ -125,25 +126,27 @@ export default function TimelineContent() {
             {bursary && next && (
               <Panel tone="green" className="flex flex-col gap-2.5">
                 <p className="text-[12px] font-semibold leading-4 tracking-[0.72px] text-[#15803D]">WAITING ON YOU</p>
-                <h2 className="font-jakarta text-[20px] font-bold leading-7 text-[#13241A]">Bursary receipts</h2>
-                <p className="text-[14px] leading-[22px] text-[#33463A]">Upload your faculty dues and convocation fee receipts to unlock the final sign-off. Waiting since 14 Oct 2026.</p>
+                <h2 className="font-jakarta text-[20px] font-bold leading-7 text-[#13241A]">{live ? next.shortTitle : 'Bursary receipts'}</h2>
+                <p className="text-[14px] leading-[22px] text-[#33463A]">{live ? `Upload it to continue your ${bursary.title}.${bursary.closesOn ? ` Closes on ${bursary.closesOn}.` : ''}` : 'Upload your faculty dues and convocation fee receipts to unlock the final sign-off. Waiting since 14 Oct 2026.'}</p>
                 <ActionButton className="w-full" onClick={() => openDialog({ type: 'upload', clearanceId: bursary.id, stepId: next.id })}>
-                  Upload receipts
+                  {live ? 'Upload document' : 'Upload receipts'}
                   <Icon name="arrow" size={18} />
                 </ActionButton>
               </Panel>
             )}
-            <Panel className="flex flex-col gap-3.5">
-              <PanelTitle>Typical approval time</PanelTitle>
-              {clearances.filter((item) => item.status !== 'closed').map((item) => (
-                <div key={item.id} className="flex items-center justify-between gap-4 text-[14px] leading-[22px]">
-                  <span className="text-[#33463A]">{item.title.replace(' Clearance', '')}</span>
-                  <span className="font-medium text-[#13241A]">{item.reviewTime}</span>
-                </div>
-              ))}
-              <span className="h-px bg-[#E2EBE5]" />
-              <p className="text-[13px] leading-5 text-[#5E7165]">Working days after you submit everything required.</p>
-            </Panel>
+            {timed.length > 0 && (
+              <Panel className="flex flex-col gap-3.5">
+                <PanelTitle>Typical approval time</PanelTitle>
+                {timed.map((item) => (
+                  <div key={item.id} className="flex items-center justify-between gap-4 text-[14px] leading-[22px]">
+                    <span className="text-[#33463A]">{item.title.replace(' Clearance', '')}</span>
+                    <span className="font-medium text-[#13241A]">{item.reviewTime}</span>
+                  </div>
+                ))}
+                <span className="h-px bg-[#E2EBE5]" />
+                <p className="text-[13px] leading-5 text-[#5E7165]">Working days after you submit everything required.</p>
+              </Panel>
+            )}
           </>
         }
       >

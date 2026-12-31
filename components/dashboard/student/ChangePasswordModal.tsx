@@ -4,12 +4,12 @@ import React, { useState } from 'react';
 import { Icon } from '@/components/dashboard/student/shared/StudentIcons';
 import { useStudentPortal } from '@/components/dashboard/student/shared/StudentPortal';
 import { ActionButton, cx, FormDialog, PasswordField } from '@/components/dashboard/student/shared/StudentUI';
-import { clientUpdatePassword } from '@/lib/api';
+import { changePassword, reasonOf } from '@/lib/live/api';
 
 const STRENGTH = ['', 'Weak password', 'Fair password', 'Strong password', 'Very strong password'];
 
 export default function ChangePasswordModal() {
-  const { closeDialog, showToast } = useStudentPortal();
+  const { live, closeDialog, showToast } = useStudentPortal();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -31,11 +31,11 @@ export default function ChangePasswordModal() {
     if (confirm !== next) return setError({ field: 'confirm', text: confirm ? 'The passwords do not match.' : 'Enter the new password again.' });
     setSaving(true);
     try {
-      await clientUpdatePassword(current, next);
+      if (live) await changePassword(current, next);
       closeDialog();
-      showToast({ tone: 'success', title: 'Password updated', body: 'Use your new password the next time you sign in.' });
+      showToast({ tone: 'success', title: 'Password updated', body: 'Use your new password the next time you sign in.'  });
     } catch (problem) {
-      setError({ field: 'current', text: problem instanceof Error && problem.message ? problem.message : 'Your password was not changed. Try again.' });
+      setError({ field: 'current', text: reasonOf(problem, 'Your password was not changed. Try again.') });
       setSaving(false);
     }
   };

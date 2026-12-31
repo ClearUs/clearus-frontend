@@ -7,6 +7,8 @@ import { notificationsFor, type NotificationItem } from '@/data/studentNotificat
 import { OVERVIEW, type OverviewContentData, type StudentAction } from '@/data/studentOverview';
 import { timelineFor, type TimelineEvent } from '@/data/studentTimeline';
 import { stepDocuments, vaultFor, type VaultDocument } from '@/data/studentVault';
+import type { StudentRecord } from '@/lib/live/student';
+import type { SearchResponse } from '@/lib/api/schema';
 import type { StudentToast } from '@/components/dashboard/student/shared/StudentUI';
 
 export type StudentSection = 'dashboard' | 'clearances' | 'timeline' | 'vault' | 'notifications' | 'settings';
@@ -31,11 +33,26 @@ interface Submission {
   size: string;
 }
 
-interface StudentPortal {
+/** What changes something on the server. Only there when the portal shows a real account. */
+export interface LiveActions {
+  record: StudentRecord | null;
+  quotaBytes: number;
+  /** Stores a file and, with a step, hands it in for that step. */
+  send: (file: File, stepId: string | undefined, signal: AbortSignal) => Promise<void>;
+  attach: (documentId: string, stepId: string, signal: AbortSignal) => Promise<void>;
+  replace: (document: VaultDocument, file: File) => Promise<void>;
+  rename: (id: string, title: string) => Promise<void>;
+  remove: (id: string) => Promise<void>;
+  search: (term: string, signal: AbortSignal) => Promise<SearchResponse>;
+}
+
+export interface StudentPortal {
   institution: Institution;
   user: User;
   /** True inside the landing page, where nothing may touch a real session. */
   preview: boolean;
+  /** Null while the portal shows sample data. */
+  live: LiveActions | null;
   state: StudentState;
   overview: OverviewContentData | null;
   clearances: ClearanceItem[];
@@ -56,7 +73,8 @@ interface StudentPortal {
   dialog: StudentDialog | null;
   openDialog: (dialog: StudentDialog) => void;
   closeDialog: () => void;
-  openDocument: (fileName: string) => void;
+  /** Takes the document's id or its file name. */
+  openDocument: (key: string) => void;
   run: (action: StudentAction) => void;
 
   toast: StudentToast | null;
@@ -72,7 +90,7 @@ interface StudentPortal {
   saveContact: (contact: ContactDetails) => void;
 }
 
-const PortalContext = createContext<StudentPortal | null>(null);
+export const PortalContext = createContext<StudentPortal | null>(null);
 
 export function useStudentPortal(): StudentPortal {
   const portal = useContext(PortalContext);
@@ -249,6 +267,7 @@ export function StudentPortalProvider({ institution, user, initialState = 'welco
       institution,
       user,
       preview: !!onAnnounce,
+      live: null,
       state,
       overview: base && sent.length > 0 ? overviewAfter(sent, clearances, base) : base,
       clearances,

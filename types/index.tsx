@@ -16,6 +16,8 @@ export interface User {
   matricNo?: string;
   staffId?: string;
   department: string;
+  /** Real accounts: their own picture, or null when there is none. */
+  photo?: string | null;
 }
 
 export type StaffRole = 'officer' | 'admin';
