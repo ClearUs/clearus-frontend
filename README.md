@@ -233,6 +233,18 @@ sequenceDiagram
 
 Students sign in at `/auth/[code]` and staff at `/auth/[code]/staff`. Both use the same steps and components.
 
+### Links from emails
+
+On a school's subdomain these addresses open one thing. Someone who has to sign in first is taken there afterwards.
+
+| Address | Opens |
+| --- | --- |
+| `/clearances/{session_id}` | A student's own clearance |
+| `/clearances/{session_id}/steps/{step_id}` | One step of it |
+| `/staff/clearances/{session_id}` | A student's clearance, for the officer or admin |
+| `/staff/clearances/{session_id}/steps/{step_id}` | One step of it |
+| `/staff/units/{unit_id}` | A unit, for admins |
+
 ### Getting an account
 
 ```mermaid

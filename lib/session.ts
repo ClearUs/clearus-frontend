@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import { forbidden, redirect, unauthorized } from 'next/navigation';
 import { getInstitutionByCode } from '@/data/institution';
+import { signInPath } from '@/lib/returnTo';
 import { isDevMode, TEMPORARY_PRESENTATION_DEMO_MODE } from '@/lib/mode';
 import { PROFILE_COOKIE, RETURNING_COOKIE, type SessionProfile } from '@/lib/sessionCookies';
 import type { StaffRole, User } from '@/types';
@@ -97,7 +98,8 @@ export async function getCurrentUser(schoolCode: string): Promise<User | null> {
   };
 }
 
-export async function requireRole(schoolCode: string, role: AppRole): Promise<User> {
+/** Lets only this role in. `asked` is the page's query, so signing in can lead back to it. */
+export async function requireRole(schoolCode: string, role: AppRole, asked?: Record<string, string | string[] | undefined>): Promise<User> {
   const user = await getCurrentUser(schoolCode);
   if (!user) {
     if (TEMPORARY_PRESENTATION_DEMO_MODE || isDevMode()) {
@@ -117,7 +119,7 @@ export async function requireRole(schoolCode: string, role: AppRole): Promise<Us
     }
     // Someone who was signed in before sees that the session expired; anyone else just signs in.
     if ((await cookies()).has(RETURNING_COOKIE)) unauthorized();
-    redirect(`/auth/${schoolCode}`);
+    redirect(signInPath(schoolCode, role, asked));
   }
   if (user.role !== role) {
     if (!TEMPORARY_PRESENTATION_DEMO_MODE) {
