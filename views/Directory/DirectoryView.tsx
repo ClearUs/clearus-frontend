@@ -101,7 +101,7 @@ export default function DirectoryView({ schools }: { schools: Promise<DirectoryS
 }
 
 function StateOptions({ schools }: { schools: Promise<DirectorySchool[]> }) {
-  const states = [...new Set(use(schools).map((school) => school.state))].sort();
+  const states = [...new Set(use(schools).flatMap((school) => school.state ?? []))].sort();
   return states.map((state) => (
     <option key={state} value={state}>
       {state}
