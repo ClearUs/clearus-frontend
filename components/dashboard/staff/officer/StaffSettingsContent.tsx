@@ -1,10 +1,13 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Lock18Icon, MailIcon, MonitorIcon } from '@/components/dashboard/staff/shared/StaffIcons';
 import { Avatar, Button, Chip, PageBody, PageHeader, Segmented, TextButton } from '@/components/dashboard/staff/shared/StaffUI';
 import { Field } from '@/components/dashboard/staff/shared/StaffForm';
+import type { NotificationPreferenceResponse } from '@/lib/api/schema';
+import { changePassword, reasonOf, thisDevice } from '@/lib/live/api';
+import { readPreferences, savePreferences } from '@/lib/live/student';
 import { isStrongPassword } from '@/lib/password';
 import type { StaffProfile } from '@/types';
 
@@ -16,7 +19,8 @@ interface StaffSettingsContentProps {
   tab: SettingsTab;
   onTab: (tab: SettingsTab) => void;
   onSaved: (title: string, body: string) => void;
-  onSavePhone: (phone: string) => void;
+  /** Real accounts: resolves once the number is stored. */
+  onSavePhone: (phone: string) => void | Promise<void>;
 }
 
 const BODY = 'flex w-full max-w-[760px] flex-col gap-[22px] rounded-2xl border border-[#E2EBE5] bg-white p-5 sm:p-7';
@@ -43,7 +47,8 @@ export default function StaffSettingsContent({ profile, admin = false, tab, onTa
         <motion.div key={tab} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18, ease: 'easeOut' }}>
           {tab === 'profile' && <ProfileTab profile={profile} admin={admin} onSavePhone={onSavePhone} onSaved={onSaved} />}
           {tab === 'security' && <SecurityTab profile={profile} onSaved={onSaved} />}
-          {tab === 'notifications' && <NotificationsTab profile={profile} admin={admin} onSaved={onSaved} />}
+          {tab === 'notifications' && profile.live && <LiveNotificationsTab profile={profile} onSaved={onSaved} />}
+          {tab === 'notifications' && !profile.live && <NotificationsTab profile={profile} admin={admin} onSaved={onSaved} />}
         </motion.div>
       </div>
     </PageBody>
@@ -57,15 +62,24 @@ type Saved = Pick<StaffSettingsContentProps, 'onSaved'>;
 function ProfileTab({ profile, admin, onSavePhone, onSaved }: Pick<StaffSettingsContentProps, 'profile' | 'admin' | 'onSavePhone'> & Saved) {
   const [phone, setPhone] = useState(profile.phone);
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const live = profile.live;
 
-  const save = (event: React.FormEvent) => {
+  const save = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!/^\+?[\d\s-]{10,17}$/.test(phone.trim())) {
       setError('Enter a valid phone number.');
       return;
     }
-    onSavePhone(phone.trim());
-    onSaved('Changes saved', 'Your phone number has been updated.');
+    setBusy(true);
+    try {
+      await onSavePhone(phone.trim());
+      onSaved('Changes saved', 'Your phone number has been updated.');
+    } catch (problem) {
+      setError(reasonOf(problem, 'Your phone number was not saved. Try again.'));
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -83,21 +97,22 @@ function ProfileTab({ profile, admin, onSavePhone, onSaved }: Pick<StaffSettings
         <Lock18Icon className="shrink-0" />
         <p className="text-[13px] leading-[19px] text-[#33463A]">
           {admin
-            ? 'Your name, staff ID, email and role are set when your school joins ClearUs. Contact ClearUs support if any of these are wrong.'
-            : 'Your name, staff ID, unit, role and email are set by the Registry. Contact the Registry admin if any of these are wrong.'}{' '}
+            ? `Your name, ${live ? '' : 'staff ID, '}email and role are set when your school joins ClearUs. Contact ClearUs support if any of these are wrong.`
+            : `Your name, ${live ? '' : 'staff ID, '}unit, role and email are set by the Registry. Contact the Registry admin if any of these are wrong.`}{' '}
           You can only change your phone number.
         </p>
       </div>
       <Row>
         <Field locked label="Full name" value={profile.name} />
-        <Field locked label="Staff ID" value={profile.staffId} />
+        {/* The API has no staff ID, so a real account shows its email here. */}
+        {live ? <Field locked label="Email" value={profile.email} /> : <Field locked label="Staff ID" value={profile.staffId} />}
       </Row>
       <Row>
         <Field locked label="Unit" value={profile.unit} />
         <Field locked label="Role" value={profile.role} />
       </Row>
       <Row>
-        <Field locked label="Email" value={profile.email} />
+        {!live && <Field locked label="Email" value={profile.email} />}
         <Field
           label="Phone number"
           type="tel"
@@ -120,7 +135,9 @@ function ProfileTab({ profile, admin, onSavePhone, onSaved }: Pick<StaffSettings
         >
           Cancel
         </Button>
-        <Button type="submit">Save changes</Button>
+        <Button type="submit" disabled={busy}>
+          Save changes
+        </Button>
       </div>
     </form>
   );
@@ -135,14 +152,24 @@ function SecurityTab({ profile, onSaved }: { profile: StaffProfile } & Saved) {
   const empty = { current: '', next: '', confirm: '' };
   const [values, setValues] = useState(empty);
   const [errors, setErrors] = useState<Partial<typeof empty>>({});
-  const [sessions, setSessions] = useState(SESSIONS);
+  const [sessions, setSessions] = useState(profile.live ? [] : SESSIONS);
+  const [busy, setBusy] = useState(false);
+  const [device, setDevice] = useState('');
+
+  useEffect(() => {
+    // Only the browser knows its own name.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (profile.live) setDevice(thisDevice());
+  }, [profile.live]);
+  // The API lists no sign-ins, so a real account sees the one it is using.
+  const shown = device ? [{ id: 'current', device, detail: 'Active now', current: true }] : sessions;
 
   const set = (key: keyof typeof empty) => (event: React.ChangeEvent<HTMLInputElement>) => {
     setValues({ ...values, [key]: event.target.value });
     setErrors({ ...errors, [key]: undefined });
   };
 
-  const submit = (event: React.FormEvent) => {
+  const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     const found: Partial<typeof empty> = {};
     if (!values.current) found.current = 'Enter your current password.';
@@ -150,6 +177,19 @@ function SecurityTab({ profile, onSaved }: { profile: StaffProfile } & Saved) {
     if (values.confirm !== values.next) found.confirm = 'The two passwords do not match.';
     setErrors(found);
     if (Object.values(found).some(Boolean)) return;
+    if (profile.live) {
+      setBusy(true);
+      try {
+        await changePassword(values.current, values.next);
+      } catch (problem) {
+        const reason = reasonOf(problem, 'Your password was not changed. Try again.');
+        // The API says which of the two it refused.
+        setErrors(/current|incorrect|wrong/i.test(reason) ? { current: reason } : { next: reason });
+        return;
+      } finally {
+        setBusy(false);
+      }
+    }
     setValues(empty);
     onSaved('Password updated', 'Use your new password the next time you sign in.');
   };
@@ -166,7 +206,9 @@ function SecurityTab({ profile, onSaved }: { profile: StaffProfile } & Saved) {
           <Field label="Confirm new password" type="password" autoComplete="new-password" value={values.confirm} error={errors.confirm} onChange={set('confirm')} />
         </Row>
         <div className="flex justify-end">
-          <Button type="submit">Update password</Button>
+          <Button type="submit" disabled={busy}>
+            Update password
+          </Button>
         </div>
       </form>
       <hr className="border-0 border-t border-[#E2EBE5]" />
@@ -184,7 +226,7 @@ function SecurityTab({ profile, onSaved }: { profile: StaffProfile } & Saved) {
       </div>
       <hr className="border-0 border-t border-[#E2EBE5]" />
       <h2 className={TITLE}>Where you are signed in</h2>
-      {sessions.map((session) => (
+      {shown.map((session) => (
         <div key={session.id} className="flex min-h-16 items-center gap-3.5 rounded-xl border border-[#E2EBE5] px-3.5 py-3">
           <MonitorIcon className="shrink-0" />
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -228,27 +270,116 @@ function NotificationsTab({ profile, admin, onSaved }: { profile: StaffProfile; 
       {(admin ? ADMIN_PREFERENCES : OFFICER_PREFERENCES).map((item) => (
         <div key={item.id} className="flex items-center gap-4 border-b border-[#E2EBE5] py-3.5">
           <PreferenceText {...item} />
-          <button
-            type="button"
-            role="switch"
-            aria-checked={on[item.id]}
-            aria-label={item.title}
-            onClick={() => setOn({ ...on, [item.id]: !on[item.id] })}
-            className={`h-[26px] w-11 shrink-0 cursor-pointer rounded-full p-[3px] transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#16A34A] ${on[item.id] ? 'bg-[#16A34A]' : 'bg-[#C9D8CE]'}`}
-          >
-            <span className={`block h-5 w-5 rounded-full bg-white transition-transform duration-200 ${on[item.id] ? 'translate-x-[18px]' : ''}`} />
-          </button>
+          <Switch on={on[item.id]} label={item.title} onChange={() => setOn({ ...on, [item.id]: !on[item.id] })} />
         </div>
       ))}
-      <div className="flex items-center gap-4 border-b border-[#E2EBE5] py-3.5">
-        <PreferenceText title="Account and security alerts" body="Sign-ins from new devices and password changes." />
-        <Chip tone="neutral">Always on</Chip>
-        <span aria-hidden="true" className="h-[26px] w-11 shrink-0 rounded-full bg-[#16A34A] p-[3px] opacity-50">
-          <span className="block h-5 w-5 translate-x-[18px] rounded-full bg-white" />
-        </span>
-      </div>
+      <AlwaysOn title="Account and security alerts" body="Sign-ins from new devices and password changes." />
       <div className="flex justify-end">
         <Button onClick={() => onSaved('Preferences saved', 'Your email notifications have been updated.')}>Save preferences</Button>
+      </div>
+    </div>
+  );
+}
+
+function Switch({ on, label, onChange }: { on: boolean; label: string; onChange: () => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      onClick={onChange}
+      className={`h-[26px] w-11 shrink-0 cursor-pointer rounded-full p-[3px] transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#16A34A] ${on ? 'bg-[#16A34A]' : 'bg-[#C9D8CE]'}`}
+    >
+      <span className={`block h-5 w-5 rounded-full bg-white transition-transform duration-200 ${on ? 'translate-x-[18px]' : ''}`} />
+    </button>
+  );
+}
+
+function AlwaysOn(props: { title: string; body: string }) {
+  return (
+    <div className="flex items-center gap-4 border-b border-[#E2EBE5] py-3.5">
+      <PreferenceText {...props} />
+      <Chip tone="neutral">Always on</Chip>
+      <span aria-hidden="true" className="h-[26px] w-11 shrink-0 rounded-full bg-[#16A34A] p-[3px] opacity-50">
+        <span className="block h-5 w-5 translate-x-[18px] rounded-full bg-white" />
+      </span>
+    </div>
+  );
+}
+
+/** The emails this person can really turn on and off, as the API lists them. */
+function LiveNotificationsTab({ profile, onSaved }: { profile: StaffProfile } & Saved) {
+  const [items, setItems] = useState<NotificationPreferenceResponse[] | null>(null);
+  const [changed, setChanged] = useState<Record<string, boolean>>({});
+  const [problem, setProblem] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [turn, setTurn] = useState(0);
+
+  useEffect(() => {
+    let current = true;
+    readPreferences()
+      .then((list) => current && setItems(list))
+      .catch((error) => current && setProblem(reasonOf(error, 'Your preferences could not be loaded.')));
+    return () => {
+      current = false;
+    };
+  }, [turn]);
+
+  const save = async () => {
+    setBusy(true);
+    setProblem('');
+    try {
+      const kinds = Object.entries(changed).map(([kind, email]) => ({ kind, email }));
+      if (kinds.length > 0) setItems(await savePreferences(kinds));
+      setChanged({});
+      onSaved('Preferences saved', 'Your email notifications have been updated.');
+    } catch (error) {
+      setProblem(reasonOf(error, 'Your preferences were not saved. Try again.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className={BODY}>
+      <h2 className={TITLE}>Email notifications</h2>
+      <p className="text-[14px] leading-[21px] text-[#5E7165]">ClearUs only emails {profile.email}. There are no SMS alerts.</p>
+      {(items ?? [])
+        .filter((item) => !item.is_locked)
+        .map((item) => {
+          const on = changed[item.kind] ?? item.email;
+          return (
+            <div key={item.kind} className="flex items-center gap-4 border-b border-[#E2EBE5] py-3.5">
+              <PreferenceText title={item.label} body={item.description} />
+              <Switch on={on} label={item.label} onChange={() => setChanged({ ...changed, [item.kind]: !on })} />
+            </div>
+          );
+        })}
+      {(items ?? []).filter((item) => item.is_locked).map((item) => <AlwaysOn key={item.kind} title={item.label} body={item.description} />)}
+      {problem && (
+        <p role="alert" className="text-[13px] leading-[19px] text-[#B42318]">
+          {problem}
+        </p>
+      )}
+      <div className="flex justify-end">
+        {items ? (
+          <Button disabled={busy} onClick={save}>
+            Save preferences
+          </Button>
+        ) : (
+          problem && (
+            <Button
+              variant="outline"
+              onClick={() => {
+                setProblem('');
+                setTurn(turn + 1);
+              }}
+            >
+              Try again
+            </Button>
+          )
+        )}
       </div>
     </div>
   );

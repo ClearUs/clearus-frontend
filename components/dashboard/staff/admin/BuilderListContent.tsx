@@ -18,7 +18,7 @@ import {
 } from '@/components/dashboard/staff/shared/StaffIcons';
 import { Button, Card, CardTitle, Chip, PageBody, PageHeader } from '@/components/dashboard/staff/shared/StaffUI';
 import { DragHandle } from '@/components/dashboard/staff/admin/BuilderParts';
-import StudentPreview, { PREVIEW_WIDTH } from '@/components/dashboard/staff/admin/StudentPreview';
+import StudentPreview, { PREVIEW_WIDTH, type PreviewRow } from '@/components/dashboard/staff/admin/StudentPreview';
 import type { Unit } from '@/data/staffAdmin';
 import { SESSION_LABEL } from '@/data/staffOfficer';
 import { hasDraftChanges, isUntouched, lockedBehind, nameOf, officerIn, statusOf, type BuilderClearance } from '@/data/staffBuilder';
@@ -40,16 +40,18 @@ interface BuilderListContentProps {
   clearances: BuilderClearance[];
   units: Unit[];
   studentsInProgress: number;
+  /** On a school's own data: when something was last published, and its own preview. */
+  live?: { lastPublished: string; officers: number; preview?: PreviewRow[] };
   onAction: (action: ClearanceAction, clearance: BuilderClearance) => void;
   onNew: () => void;
   onPreview: () => void;
   onReview: (clearance: BuilderClearance) => void;
   onReorder: (order: BuilderClearance[]) => void;
   /** Called once a move is finished, with the clearance that moved. */
-  onReordered: (clearance: BuilderClearance) => void;
+  onReordered: (clearance: BuilderClearance, order?: BuilderClearance[]) => void;
 }
 
-export default function BuilderListContent({ clearances, units, studentsInProgress, onAction, onNew, onPreview, onReview, onReorder, onReordered }: BuilderListContentProps) {
+export default function BuilderListContent({ clearances, units, studentsInProgress, live, onAction, onNew, onPreview, onReview, onReorder, onReordered }: BuilderListContentProps) {
   const listed = clearances.filter((clearance) => !isUntouched(clearance));
   const changed = listed.filter(hasDraftChanges);
   const steps = listed.flatMap((clearance) => clearance.draft.steps);
@@ -59,9 +61,9 @@ export default function BuilderListContent({ clearances, units, studentsInProgre
   const summary = [
     ['Clearances', String(listed.length)],
     ['Steps in total', String(steps.length)],
-    ['Reviewing officers', String(officers.size)],
+    ['Reviewing officers', String(live?.officers ?? officers.size)],
     ['Students in progress', studentsInProgress.toLocaleString('en-NG')],
-    ['Last published', latest ? `${latest.publishedOn} · v${latest.version}` : 'Not yet'],
+    ['Last published', live ? live.lastPublished || 'Not yet' : latest ? `${latest.publishedOn} · v${latest.version}` : 'Not yet'],
   ];
 
   const checks = [
@@ -83,13 +85,13 @@ export default function BuilderListContent({ clearances, units, studentsInProgre
     const next = [...listed];
     [next[index], next[target]] = [next[target], next[index]];
     onReorder(next);
-    onReordered(listed[index]);
+    onReordered(listed[index], next);
   };
 
   return (
     <PageBody className="gap-6">
       <PageHeader
-        eyebrow={`Clearance process · ${SESSION_LABEL}`}
+        eyebrow={live ? 'Clearance process' : `Clearance process · ${SESSION_LABEL}`}
         title="Clearance Process Builder"
         subtitle="Set up the clearances your students complete before graduation. Order them, assign units and officers, then publish."
         actions={
@@ -111,7 +113,7 @@ export default function BuilderListContent({ clearances, units, studentsInProgre
                 {changed.length === 1 ? `${nameOf(changed[0].draft)} has unpublished changes.` : `${changed.length} clearances have unpublished changes.`}
               </span>
               <span className="text-[14px] leading-[17px] text-[#5E7165]">
-                {changed.length > 1 ? 'Students still see the published versions.' : changed[0].live ? `Students still see the published version (v${changed[0].version}).` : 'New students can’t see this clearance right now.'}
+                {changed.length > 1 ? 'Students still see the published versions.' : changed[0].live ? `Students still see the published version${live ? '' : ` (v${changed[0].version})`}.` : 'New students can’t see this clearance right now.'}
               </span>
             </p>
           </div>
@@ -176,7 +178,7 @@ export default function BuilderListContent({ clearances, units, studentsInProgre
 
           <Card className="flex flex-col gap-3.5 p-5">
             <CardTitle>What students see</CardTitle>
-            <PreviewThumbnail clearances={clearances} units={units} onOpen={onPreview} />
+            <PreviewThumbnail clearances={clearances} units={units} preview={live && (live.preview ?? [])} onOpen={onPreview} />
           </Card>
         </div>
       </div>
@@ -194,7 +196,7 @@ export function AddButton({ onClick, children }: { onClick: () => void; children
 }
 
 /** The real student page, scaled to fit the card. */
-function PreviewThumbnail({ clearances, units, onOpen }: { clearances: BuilderClearance[]; units: Unit[]; onOpen: () => void }) {
+function PreviewThumbnail({ clearances, units, preview, onOpen }: { clearances: BuilderClearance[]; units: Unit[]; preview?: PreviewRow[]; onOpen: () => void }) {
   const frame = useRef<HTMLButtonElement>(null);
   const [width, setWidth] = useState(306);
   useEffect(() => {
@@ -213,7 +215,7 @@ function PreviewThumbnail({ clearances, units, onOpen }: { clearances: BuilderCl
       className={`relative block aspect-[308/190] w-full cursor-pointer overflow-hidden rounded-xl border border-[#E2EBE5] bg-[#F7FBF8] text-left transition-colors hover:border-[#16A34A] ${FOCUS}`}
     >
       <span aria-hidden="true" className="pointer-events-none absolute left-0 top-0 block origin-top-left p-5" style={{ width: PREVIEW_WIDTH + 40, transform: `scale(${width / (PREVIEW_WIDTH + 20)})` }}>
-        <StudentPreview thumbnail clearances={clearances} units={units} />
+        <StudentPreview thumbnail clearances={clearances} units={units} preview={preview} />
       </span>
     </button>
   );

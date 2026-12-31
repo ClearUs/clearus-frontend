@@ -37,6 +37,8 @@ export interface StaffProfile {
   email: string;
   phone: string;
   avatar?: string;
-  /** Clearance this officer reviews. */
-  clearanceId: ClearanceId;
+  /** Clearance the sample officer reviews. Real clearances carry their own name. */
+  clearanceId?: ClearanceId;
+  /** A real account. Things the API does not have are left out for it. */
+  live?: boolean;
 }

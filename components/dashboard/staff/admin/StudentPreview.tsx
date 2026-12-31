@@ -7,24 +7,37 @@ export const PREVIEW_WIDTH = 1123;
 
 type Status = 'approved' | 'action' | 'locked';
 
-/** A read-only My Clearances page, as a student partway through would see what is published now. */
-export default function StudentPreview({ clearances, units, thumbnail }: { clearances: BuilderClearance[]; units: Unit[]; thumbnail?: boolean }) {
+export interface PreviewRow {
+  id: string;
+  name: string;
+  status: Status;
+  steps: number;
+  unlocksAfter?: string;
+  detail: string;
+}
+
+function sampleRows(clearances: BuilderClearance[], units: Unit[]): PreviewRow[] {
   const visible = clearances.filter((clearance) => clearance.live && clearance.published);
   const approved = new Set(visible.slice(0, 2).filter(({ published }) => published && !lockedBehind(published, clearances)).map((clearance) => clearance.id));
 
-  const rows = visible.map(({ id, published }) => {
+  return visible.map(({ id, published }) => {
     const content = published!;
     const blocker = lockedBehind(content, clearances);
     const status: Status = approved.has(id) ? 'approved' : blocker && !approved.has(blocker.id) ? 'locked' : 'action';
     const unit = units.find((item) => item.id === content.unitId);
     const officer = officerIn(unit, content.officerId);
-    return { id, name: nameOf(content), status, steps: content.steps.length, blocker, detail: [unit?.name, officer?.jobTitle ?? officer?.name].filter(Boolean).join(' · ') };
+    return { id, name: nameOf(content), status, steps: content.steps.length, unlocksAfter: blocker && nameOf(blocker.published!), detail: [unit?.name, officer?.jobTitle ?? officer?.name].filter(Boolean).join(' · ') };
   });
 
+}
+
+/** A read-only My Clearances page, as a student partway through would see what is published now. */
+export default function StudentPreview({ clearances, units, preview, thumbnail }: { clearances: BuilderClearance[]; units: Unit[]; /** The school's own preview, when there is one. */ preview?: PreviewRow[]; thumbnail?: boolean }) {
+  const rows = preview ?? sampleRows(clearances, units);
   const filters: [string, number][] = [
     ['All', rows.length],
     ['In progress', rows.filter((row) => row.status === 'action').length],
-    ['Approved', approved.size],
+    ['Approved', rows.filter((row) => row.status === 'approved').length],
     ['Locked', rows.filter((row) => row.status === 'locked').length],
   ];
 
@@ -63,7 +76,7 @@ export default function StudentPreview({ clearances, units, thumbnail }: { clear
             <span className="text-[13px] leading-[22px] text-[#5E7165]">{row.detail}</span>
           </span>
           <span className={`text-[13px] leading-[22px] ${row.status === 'approved' ? 'text-[#15803D]' : 'text-[#8A9A90]'}`}>
-            {row.status === 'locked' && row.blocker ? `Unlocks after ${nameOf(row.blocker.published!).replace(/ clearance$/i, '')}` : `${row.status === 'approved' ? row.steps : 0} of ${row.steps} steps`}
+            {row.status === 'locked' && row.unlocksAfter ? `Unlocks after ${row.unlocksAfter.replace(/ clearance$/i, '')}` : `${row.status === 'approved' ? row.steps : 0} of ${row.steps} steps`}
           </span>
           <span className={`flex h-[34px] items-center gap-1.5 rounded-[10px] border border-[#C9D8CE] px-3 text-[13px] font-medium leading-4 ${row.status === 'locked' ? 'text-[#8A9A90]' : 'text-[#15803D]'}`}>
             View steps {row.status === 'locked' ? <ArrowGrey16Icon /> : <ArrowGreen16Icon />}
