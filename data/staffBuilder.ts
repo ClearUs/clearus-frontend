@@ -322,7 +322,7 @@ export function withClearances(units: Unit[], clearances: BuilderClearance[]): U
     ...unit,
     clearances: clearances.flatMap(({ id, draft, published }): UnitClearance[] => {
       const current = published ?? draft;
-      if (current.unitId === unit.id) return [{ id, name: nameOf(current), steps: current.steps.length, officerId: current.officerId, unfinished: published ? UNFINISHED[id] : undefined }];
+      if (current.unitId === unit.id) return [{ id, name: nameOf(current), steps: current.steps.length, officerId: current.officerId, unfinished: published ? (UNFINISHED[id] ?? 0) : undefined }];
       return draft.unitId === unit.id ? [{ id, name: nameOf(draft), steps: draft.steps.length, planned: true }] : [];
     }),
   }));
