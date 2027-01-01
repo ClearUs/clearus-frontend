@@ -26,6 +26,7 @@ import { Icon } from '@/components/dashboard/student/shared/StudentIcons';
 import { cx, FOCUS } from '@/components/dashboard/student/shared/StudentUI';
 import CustomSelect, { type OptionGroup } from '@/components/shared/CustomSelect';
 import { authPath, studentDomain, type RegisterPreview } from '@/lib/authPaths';
+import { TEMPORARY_PRESENTATION_DEMO_MODE } from '@/lib/mode';
 import { PASSWORD_RULES, isStrongPassword } from '@/lib/password';
 import { postJson } from '@/lib/postJson';
 
@@ -39,13 +40,26 @@ interface StudentRecord {
   level: string;
 }
 
+/**
+ * The API creates the account first and emails the code after, so for real
+ * accounts the email is confirmed last. Demo mode keeps the order in the design.
+ */
+const CODE_LAST = !TEMPORARY_PRESENTATION_DEMO_MODE;
+
 const STEPS: Record<Method, { step: Step; label: string }[]> = {
-  email: [
-    { step: 'start', label: 'Email' },
-    { step: 'verify', label: 'Verify' },
-    { step: 'details', label: 'Details' },
-    { step: 'password', label: 'Password' },
-  ],
+  email: CODE_LAST
+    ? [
+        { step: 'start', label: 'Email' },
+        { step: 'details', label: 'Details' },
+        { step: 'password', label: 'Password' },
+        { step: 'verify', label: 'Verify' },
+      ]
+    : [
+        { step: 'start', label: 'Email' },
+        { step: 'verify', label: 'Verify' },
+        { step: 'details', label: 'Details' },
+        { step: 'password', label: 'Password' },
+      ],
   matric: [
     { step: 'start', label: 'Verify' },
     { step: 'details', label: 'Details' },
@@ -108,7 +122,8 @@ interface RegisterViewProps {
   institutionName: string;
   /** Demo mode only: opens one of the later screens with sample details. */
   preview?: RegisterPreview;
-  onComplete: () => void;
+  /** `signedIn` is false when the account exists but the student still has to sign in. */
+  onComplete: (signedIn: boolean) => void;
 }
 
 export default function RegisterView({ institutionCode, institutionName: school, preview, onComplete }: RegisterViewProps) {
@@ -137,9 +152,10 @@ export default function RegisterView({ institutionCode, institutionName: school,
 
   // `created` is the account already saved, so going back and forth does not create it twice.
   const [created, setCreated] = useState('');
-  const [emailProved, setEmailProved] = useState(false);
-  // A real account whose address the server has not confirmed yet: its code comes after the password.
-  const [confirmAfter, setConfirmAfter] = useState(false);
+  const codeLast = CODE_LAST || method === 'matric';
+  /** Where the Registry says a listed student's email is, partly hidden. */
+  const [knownEmail, setKnownEmail] = useState('');
+  const [signedIn, setSignedIn] = useState(true);
 
   const units = departments.flatMap((group) => group.options);
   const go = (next: Step) => {
@@ -152,7 +168,7 @@ export default function RegisterView({ institutionCode, institutionName: school,
   const choose = (next: Method) => {
     setMethod(next);
     setRecord(null);
-    setConfirmAfter(false);
+    setKnownEmail('');
     go('start');
   };
 
@@ -160,7 +176,7 @@ export default function RegisterView({ institutionCode, institutionName: school,
   const emailError = !email.trim() ? 'Enter your school email address.' : !validEmail ? `Enter a full email address, like yourname@${ending}.` : !isSchoolEmail(email, domains) ? `Use your school email, ending in @${ending}.` : undefined;
 
   const sendCode = async () => {
-    const { ok, data } = await postJson('/api/auth/request-code', { email: email.trim(), tenant: institutionCode, purpose: 'registration' });
+    const { ok, data } = await postJson('/api/auth/request-code', { email: email.trim(), institution: institutionCode, purpose: 'registration' });
     if (ok) restartWait();
     else setFailure(data.detail || 'We could not send the code. Please try again.');
     return ok;
@@ -179,18 +195,19 @@ export default function RegisterView({ institutionCode, institutionName: school,
     setBusy(true);
     const identifier = byEmail ? email.trim() : matric.trim();
     const { ok, data } = await postJson('/api/auth/register/check', { identifier, method: byEmail ? 'school-email' : 'matric', institution: institutionCode });
-    const sent = ok && byEmail ? await sendCode() : ok;
+    const sent = ok && !codeLast ? await sendCode() : ok;
     setBusy(false);
     if (!ok) {
       if (data.code === 'not_school_email') setStartError('not-school');
-      else if (data.code === 'matric_not_found') setStartError('not-found');
+      else if (data.code === 'matric_not_found' || data.code === 'not_on_list') setStartError('not-found');
       else if (data.code === 'email_exists') go('email-taken');
       else if (data.code === 'already_registered') go(byEmail ? 'email-taken' : 'matric-taken');
       else setFailure(data.detail || 'We could not check this. Please try again.');
       return;
     }
     if (!sent) return;
-    if (byEmail) return go('verify');
+    if (!codeLast) return go('verify');
+    setKnownEmail(typeof data.masked_email === 'string' ? data.masked_email : '');
     const found = data.student as StudentRecord | undefined;
     setRecord(found ?? null);
     if (found) {
@@ -205,18 +222,20 @@ export default function RegisterView({ institutionCode, institutionName: school,
     if (busy || code.length < 6) return;
     setBusy(true);
     setFailure('');
-    const { ok, data } = await postJson('/api/auth/register/verify', { email: email.trim(), code, tenant: institutionCode });
+    const { ok, data } = await postJson('/api/auth/register/verify', { email: email.trim(), code, phone: phone.trim() || undefined, institution: institutionCode });
     setBusy(false);
     if (!ok) return setFailure(data.detail || 'That code is incorrect.');
-    setEmailProved(!data.simulated);
-    go(method === 'matric' || confirmAfter ? 'complete' : 'details');
+    setSignedIn(Boolean(data.simulated || data.signedIn));
+    go(codeLast ? 'complete' : 'details');
   };
 
   const needsPhone = method === 'matric';
+  // The API needs a matric number for every student.
+  const needsMatric = CODE_LAST && method === 'email';
   const phoneError = needsPhone && phone.replace(/\D/g, '').length < 10 ? 'Enter your phone number.' : undefined;
   const saveDetails = () => {
     setTried(true);
-    if (!fullName.trim().includes(' ') || (!record && (!unitId || !level)) || (needsPhone && (emailError || phoneError))) return;
+    if (!fullName.trim().includes(' ') || (!record && (!unitId || !level)) || (needsPhone && (emailError || phoneError)) || (needsMatric && !matric.trim())) return;
     go('password');
   };
 
@@ -225,14 +244,13 @@ export default function RegisterView({ institutionCode, institutionName: school,
     setTried(true);
     if (!isStrongPassword(password) || confirm !== password || !agreed) return;
     const account = `${email.trim()} ${password}`;
-    if (created === account) return go('verify');
+    if (created === account) return go(codeLast ? 'verify' : 'complete');
     setBusy(true);
     setFailure('');
     const { ok, data } = await postJson('/api/auth/register/complete', {
       email: email.trim(),
-      matric: matric.trim() && method === 'matric' ? matric.trim() : undefined,
+      matric: matric.trim(),
       full_name: fullName.trim(),
-      department: record?.department ?? units.find((unit) => unit.value === unitId)?.label,
       academic_unit_id: unitId || undefined,
       level: level.replace(/\D/g, ''),
       password,
@@ -242,11 +260,7 @@ export default function RegisterView({ institutionCode, institutionName: school,
     if (!ok) return setFailure(data.detail || 'Your account was not created. Please try again.');
     setCreated(account);
     restartWait();
-    if (method === 'matric') return go('verify');
-    // The server only accepts a code for an account that exists, so a real one is confirmed now.
-    const mustConfirm = !data.simulated && !emailProved;
-    setConfirmAfter(mustConfirm);
-    go(mustConfirm ? 'verify' : 'complete');
+    go(codeLast ? 'verify' : 'complete');
   };
 
   /* ─── Screens ─── */
@@ -257,8 +271,8 @@ export default function RegisterView({ institutionCode, institutionName: school,
         <AuthMark icon="success" />
         <AuthHeading title="Your account is ready">Welcome to ClearUs, {fullName.trim().split(/\s+/)[0]}. You can now start your final-year clearance.</AuthHeading>
         <AuthTip>Start with the Library step. Have your library clearance slip ready to upload.</AuthTip>
-        <AuthButton arrow onClick={onComplete}>
-          Go to my dashboard
+        <AuthButton arrow onClick={() => onComplete(signedIn)}>
+          {signedIn ? 'Go to my dashboard' : 'Continue to sign in'}
         </AuthButton>
       </AuthCard>
     );
@@ -328,7 +342,7 @@ export default function RegisterView({ institutionCode, institutionName: school,
           ))}
         </div>
         {startError === 'not-school' && <AuthAlert small>That is not a {school} school email. Personal emails such as Gmail or Yahoo cannot be used to register.</AuthAlert>}
-        {startError === 'not-found' && <AuthAlert>We could not find this matric number in the {school} records. Check it and try again, or contact the Registry.</AuthAlert>}
+        {startError === 'not-found' && <AuthAlert>We could not find this {byEmail ? 'email' : 'matric number'} in the {school} records. Check it and try again, or contact the Registry.</AuthAlert>}
         {byEmail ? (
           <AuthField label="School email" icon="mail" type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder={`yourname@${ending}`} value={email} error={fieldError} onChange={setEmail} />
         ) : (
@@ -336,8 +350,8 @@ export default function RegisterView({ institutionCode, institutionName: school,
         )}
         {!startError && <AuthTip small>{byEmail ? `Only emails ending in @${ending} can be used. We will send a code to confirm it is yours.` : 'We match these details with the Academic Registry. Only students on the school list can register.'}</AuthTip>}
         {failure && <AuthAlert>{failure}</AuthAlert>}
-        <AuthButton type="submit" arrow busy={busy && (byEmail ? 'Sending…' : 'Checking…')}>
-          {byEmail ? 'Send verification code' : 'Continue'}
+        <AuthButton type="submit" arrow busy={busy && (codeLast ? 'Checking…' : 'Sending…')}>
+          {codeLast ? 'Continue' : 'Send verification code'}
         </AuthButton>
         {byEmail && (
           <HelpLine question="No school email yet?">
@@ -346,7 +360,7 @@ export default function RegisterView({ institutionCode, institutionName: school,
         )}
         {startError === 'not-found' && (
           <HelpLine question="Still stuck?">
-            <AuthLink href={supportEmail('My matric number was not found')}>Contact the Academic Registry</AuthLink>
+            <AuthLink href={supportEmail(byEmail ? 'My email was not found' : 'My matric number was not found')}>Contact the Academic Registry</AuthLink>
           </HelpLine>
         )}
       </AuthCard>
@@ -355,7 +369,6 @@ export default function RegisterView({ institutionCode, institutionName: school,
 
   if (step === 'verify') {
     const code = digits.join('');
-    const last = method === 'matric' || confirmAfter;
     return (
       <AuthCard key={step} width={464} gap={22} onSubmit={() => verify(code)}>
         <Stepper method={method} step={step} />
@@ -370,9 +383,9 @@ export default function RegisterView({ institutionCode, institutionName: school,
           }}
         />
         {failure && <AuthAlert>{failure}</AuthAlert>}
-        <BackAndNext onBack={() => go(last ? 'password' : 'start')}>
+        <BackAndNext onBack={() => go(codeLast ? 'password' : 'start')}>
           <AuthButton type="submit" disabled={code.length < 6} busy={busy && 'Checking…'}>
-            {last ? 'Verify and finish' : 'Verify email'}
+            {codeLast ? 'Verify and finish' : 'Verify email'}
           </AuthButton>
         </BackAndNext>
         <ResendLine
@@ -384,14 +397,8 @@ export default function RegisterView({ institutionCode, institutionName: school,
           }}
         />
         <HelpLine>
-          <AuthLink
-            onClick={() => {
-              setConfirmAfter(false);
-              go(method === 'matric' ? 'details' : 'start');
-            }}
-          >
-            Change email address
-          </AuthLink>
+          {/* A real account already exists under this address, so only support can change it. */}
+          {CODE_LAST ? <AuthLink href={supportEmail('Change my registration email')}>Contact support</AuthLink> : <AuthLink onClick={() => go(method === 'matric' ? 'details' : 'start')}>Change email address</AuthLink>}
         </HelpLine>
       </AuthCard>
     );
@@ -401,7 +408,7 @@ export default function RegisterView({ institutionCode, institutionName: school,
     const nameError = tried && !fullName.trim().includes(' ') ? 'Enter your first and last name.' : undefined;
     const contact = needsPhone && (
       <>
-        <AuthField label="Email address" icon="mail" type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder={`yourname@${ending}`} value={email} error={tried ? emailError : undefined} onChange={setEmail} />
+        <AuthField label="Email address" icon="mail" type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder={knownEmail || `yourname@${ending}`} value={email} error={tried ? emailError : undefined} onChange={setEmail} />
         <AuthField label="Phone number" icon="user" type="tel" autoComplete="tel" placeholder="e.g. +234 803 555 0142" value={phone} error={tried ? phoneError : undefined} onChange={setPhone} />
       </>
     );
@@ -423,7 +430,8 @@ export default function RegisterView({ institutionCode, institutionName: school,
         ) : (
           <div className="flex flex-col gap-4">
             <AuthField label="Full name" icon="user" autoComplete="name" placeholder="e.g. Chinedu Okonkwo" value={fullName} error={nameError} onChange={setFullName} />
-            <Select label="Department" placeholder="Select your department" groups={departments} value={unitId} error={tried && !unitId ? 'Select your department.' : undefined} onChange={setUnitId} />
+            {needsMatric && <AuthField label="Matric number" icon="user" autoCapitalize="characters" autoComplete="off" spellCheck={false} placeholder="e.g. 2021/104928" value={matric} error={tried && !matric.trim() ? 'Enter your matric number.' : undefined} onChange={setMatric} />}
+            <Select label="Department" placeholder={departments.length ? 'Select your department' : 'No departments available yet'} groups={departments} value={unitId} error={tried && !unitId ? 'Select your department.' : undefined} onChange={setUnitId} />
             <Select label="Level" placeholder="Select your level" options={levels.map((item) => ({ value: item, label: item }))} value={level} error={tried && !level ? 'Select your level.' : undefined} onChange={setLevel} />
             {contact}
           </div>

@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import { type NextRequest } from 'next/server';
 import { getBackendUrl } from '@/lib/api/client';
+import { visitorHeaders } from '@/lib/api/visitor';
 import { getTenantFromHost } from '@/lib/tenant';
 
 async function proxy(req: NextRequest) {
@@ -17,7 +18,7 @@ async function proxy(req: NextRequest) {
   const url = `${backend}${path}${req.nextUrl.search}`;
 
   const incomingContentType = req.headers.get('content-type');
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = visitorHeaders(req.headers);
   if (incomingContentType) {
     headers['Content-Type'] = incomingContentType;
   }

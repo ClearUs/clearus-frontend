@@ -3,10 +3,14 @@
 import React, { useState } from 'react';
 import { AuthAlert, AuthButton, AuthCard, AuthField, AuthHeading, AuthLink, AuthMark, AuthTip, clock, HelpLine, maskEmail, Requirements, Strength, useCountdown } from '@/components/auth/AuthUI';
 import type { Audience } from '@/lib/authPaths';
-import { postJson } from '@/lib/postJson';
+import { TEMPORARY_PRESENTATION_DEMO_MODE } from '@/lib/mode';
+import { postJson, type PostResult } from '@/lib/postJson';
 import { isStrongPassword } from '@/lib/password';
 
-/* ─── Ask for a link ─── */
+/** The API resets a password with an emailed code. Demo mode keeps the emailed link from the design. */
+const BY_CODE = !TEMPORARY_PRESENTATION_DEMO_MODE;
+
+/* ─── Ask for a link or a code ─── */
 
 interface ResetRequestProps {
   audience: Audience;
@@ -15,9 +19,13 @@ interface ResetRequestProps {
   initialIdentifier: string;
   startSent?: boolean;
   onBack: () => void;
+  /** A code was emailed, so the next step is to type it in. */
+  onCodeSent: (email: string) => void;
 }
 
-export function ResetRequestView({ audience, institutionCode, staffDomain, initialIdentifier, startSent, onBack }: ResetRequestProps) {
+export const sendResetCode = (institution: string, email: string) => postJson('/api/auth/request-code', { institution, email, purpose: 'reset' });
+
+export function ResetRequestView({ audience, institutionCode, staffDomain, initialIdentifier, startSent, onBack, onCodeSent }: ResetRequestProps) {
   const staff = audience === 'staff';
   const [identifier, setIdentifier] = useState(initialIdentifier);
   const [sent, setSent] = useState(Boolean(startSent));
@@ -25,15 +33,18 @@ export function ResetRequestView({ audience, institutionCode, staffDomain, initi
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
   const [wait, restartWait] = useCountdown(45);
+  const byEmail = staff || BY_CODE;
+  const invalid = !identifier.trim() || (BY_CODE && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier.trim()));
 
   const send = async () => {
     if (busy) return;
-    if (!identifier.trim()) return setTried(true);
+    if (invalid) return setTried(true);
     setBusy(true);
     setFailure('');
-    const { ok, data } = await postJson('/api/auth/reset-link', { institution: institutionCode, audience, identifier: identifier.trim() });
+    const { ok, data } = BY_CODE ? await sendResetCode(institutionCode, identifier.trim()) : await postJson('/api/auth/reset-link', { institution: institutionCode, audience, identifier: identifier.trim() });
     setBusy(false);
-    if (!ok) return setFailure(data.detail || 'We could not send the link. Please try again.');
+    if (!ok) return setFailure(data.detail || `We could not send the ${BY_CODE ? 'code' : 'link'}. Please try again.`);
+    if (BY_CODE) return onCodeSent(identifier.trim());
     setSent(true);
     restartWait();
   };
@@ -59,22 +70,22 @@ export function ResetRequestView({ audience, institutionCode, staffDomain, initi
   return (
     <AuthCard key="ask" onSubmit={send}>
       <AuthMark icon="padlock" />
-      <AuthHeading title="Forgot your password?">{staff ? 'Enter the email on your staff account and we will send you a reset link.' : 'Enter your matric number or the email on your account and we will send you a reset link.'}</AuthHeading>
+      <AuthHeading title="Forgot your password?">{BY_CODE ? `Enter the email on your ${staff ? 'staff ' : ''}account and we will send you a reset code.` : staff ? 'Enter the email on your staff account and we will send you a reset link.' : 'Enter your matric number or the email on your account and we will send you a reset link.'}</AuthHeading>
       <AuthField
-        label={staff ? 'Staff email' : 'Matric number or email'}
+        label={staff ? 'Staff email' : byEmail ? 'Email' : 'Matric number or email'}
         icon="user"
-        type={staff ? 'email' : 'text'}
+        type={byEmail ? 'email' : 'text'}
         autoComplete="username"
         autoCapitalize="none"
         spellCheck={false}
-        placeholder={staff ? `e.g. n.eze@${staffDomain}` : 'e.g. 2021/104928'}
+        placeholder={staff ? `e.g. n.eze@${staffDomain}` : byEmail ? `e.g. yourname@${staffDomain}` : 'e.g. 2021/104928'}
         value={identifier}
-        error={tried && !identifier.trim() ? (staff ? 'Enter your staff email address.' : 'Enter your matric number or email address.') : undefined}
+        error={tried && invalid ? (staff ? 'Enter your staff email address.' : byEmail ? 'Enter the full email address on your account.' : 'Enter your matric number or email address.') : undefined}
         onChange={setIdentifier}
       />
       {failure && <AuthAlert>{failure}</AuthAlert>}
       <AuthButton type="submit" busy={busy && 'Sending…'}>
-        Send reset link
+        {BY_CODE ? 'Send reset code' : 'Send reset link'}
       </AuthButton>
       <HelpLine question="Remembered it?">
         <AuthLink onClick={onBack}>Sign in</AuthLink>
@@ -83,7 +94,7 @@ export function ResetRequestView({ audience, institutionCode, staffDomain, initi
   );
 }
 
-/* ─── Opened from the email ─── */
+/* ─── After the link or the code ─── */
 
 export function LinkExpiredView({ onRequest, onBack }: { onRequest: () => void; onBack: () => void }) {
   return (
@@ -100,7 +111,7 @@ export function LinkExpiredView({ onRequest, onBack }: { onRequest: () => void; 
   );
 }
 
-export function NewPasswordView({ institutionCode, audience, token, onDone, onExpired }: { institutionCode: string; audience: Audience; token: string; onDone: () => void; onExpired: () => void }) {
+export function NewPasswordView({ onSave, onDone, onExpired }: { onSave: (password: string) => Promise<PostResult>; onDone: () => void; onExpired: (message?: string) => void }) {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [left, setLeft] = useState(false);
@@ -125,10 +136,10 @@ export function NewPasswordView({ institutionCode, audience, token, onDone, onEx
     if (!isStrongPassword(password) || confirm !== password) return;
     setBusy(true);
     setFailure('');
-    const { ok, status, data } = await postJson('/api/auth/reset-link', { action: 'confirm', institution: institutionCode, audience, token, password });
+    const { ok, status, data } = await onSave(password);
     setBusy(false);
     if (ok) onDone();
-    else if (status === 410) onExpired();
+    else if (status === 410 || data.code === 'wrong_code') onExpired(data.detail);
     else if (data.code === 'same_password') setReused(password);
     else setFailure(data.detail || 'Your password was not changed. Please try again.');
   };
@@ -165,7 +176,7 @@ export function PasswordUpdatedView({ onContinue }: { onContinue: () => void }) 
   return (
     <AuthCard width={400}>
       <AuthMark icon="success" />
-      <AuthHeading title="Password updated">Your password was changed. For your security, we signed you out on all other devices.</AuthHeading>
+      <AuthHeading title="Password updated">{BY_CODE ? 'Your password was changed. Use the new one to sign in.' : 'Your password was changed. For your security, we signed you out on all other devices.'}</AuthHeading>
       <AuthButton className="h-12!" arrow onClick={onContinue}>
         Continue to sign in
       </AuthButton>

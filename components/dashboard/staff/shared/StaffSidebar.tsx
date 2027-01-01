@@ -188,9 +188,9 @@ export default function StaffSidebar({
                   <span className="truncate text-[13px] leading-4 text-[#5E7165]">{profile.title}</span>
                 </div>
               </div>
-              <span className="truncate text-[12px] leading-[15px] text-[#8A9A90]">{admin ? `Staff ID: ${profile.staffId}` : profile.unit}</span>
+              <span className="truncate text-[12px] leading-[15px] text-[#8A9A90]">{admin ? (profile.live ? profile.email : `Staff ID: ${profile.staffId}`) : profile.unit}</span>
               <span className={`w-fit rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase leading-[13px] tracking-[0.44px] ${admin ? 'bg-[#15803D] text-white' : 'bg-[#DCFCE7] text-[#15803D]'}`}>
-                {admin ? 'Admin · All units' : `Officer · ${profile.unitShort} only`}
+                {admin ? 'Admin · All units' : profile.unitShort ? `Officer · ${profile.unitShort}${profile.unitShort.length > 14 ? '' : ' only'}` : 'Officer'}
               </span>
             </div>
           )}

@@ -16,6 +16,9 @@ export function BackLink({ children, onClick }: { children: React.ReactNode; onC
   );
 }
 
+/** "Yesterday" as it reads inside a sentence. Dates keep their capital. */
+export const inSentence = (text = '') => text.charAt(0).toLowerCase() + text.slice(1);
+
 export function StepDot({ status }: { status: StepStatus }) {
   if (status === 'approved') {
     return (
@@ -37,7 +40,7 @@ export const STEP_TEXT: Record<StepStatus, string> = {
 
 /** Overall state of one clearance, worked out from its steps. */
 export function clearanceChip(steps: { status: StepStatus }[]): { label: string; tone: ChipTone } {
-  if (steps.every((step) => step.status === 'approved')) return { label: 'Cleared', tone: 'solid' };
+  if (steps.length > 0 && steps.every((step) => step.status === 'approved')) return { label: 'Cleared', tone: 'solid' };
   if (steps.every((step) => step.status === 'not_started')) return { label: 'Not started', tone: 'neutral' };
   if (steps.some((step) => step.status === 'returned') && !steps.some((step) => step.status === 'in_review')) return { label: 'Returned', tone: 'danger' };
   return { label: 'In progress', tone: 'outline' };
@@ -54,10 +57,10 @@ export function StudentHeader({ student, chip, action }: { student: StudentRecor
             <Chip tone={chip.tone}>{chip.label}</Chip>
           </div>
           <p className="text-[14px] leading-[17px] text-[#5E7165]">
-            {student.matric} · {student.department} · {student.level} level
+            {[student.matric, student.department, student.level ? `${student.level} level` : ''].filter(Boolean).join(' · ')}
           </p>
           <p className="break-words text-[13px] leading-4 text-[#5E7165]">
-            {student.email} · Registered {student.registered}
+            {student.email} · {student.registered ? `Registered ${student.registered}` : 'Not registered yet'}
           </p>
         </div>
       </div>

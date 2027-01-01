@@ -19,6 +19,7 @@ interface AdminQueueContentProps {
 }
 
 const PAGE_SIZE = 8;
+export const ADMIN_QUEUE_PAGE_SIZE = PAGE_SIZE;
 
 const COLUMNS = [
   { label: 'Student', width: 240 },
@@ -45,10 +46,8 @@ const TABS: { value: QueueTab; label: string }[] = [
 ];
 
 export default function AdminQueueContent({ submissions, units, initialTab, studentById, onOpen, onManageUnits }: AdminQueueContentProps) {
-  const [tab, setTab] = useState<QueueTab>(initialTab);
-  const [unitId, setUnitId] = useState('all');
-  const [sort, setSort] = useState<'oldest' | 'newest'>('oldest');
-  const [page, setPage] = useState(0);
+  const [filters, setFilters] = useState<AdminQueueFilters>({ tab: initialTab, unitId: 'all', sort: 'oldest', page: 0 });
+  const { tab, unitId, sort, page } = filters;
 
   const unitOf = (submission: AdminSubmission) => units.find((unit) => serves(unit, submission.clearanceId));
   const inUnit = submissions.filter((submission) => unitId === 'all' || unitOf(submission)?.id === unitId);
@@ -56,15 +55,62 @@ export default function AdminQueueContent({ submissions, units, initialTab, stud
     .filter((submission) => inTab(submission, tab))
     .sort((a, b) => (sort === 'oldest' ? b.waitingHours - a.waitingHours : a.waitingHours - b.waitingHours));
 
-  const change = <T,>(setter: (value: T) => void) => (value: T) => {
-    setter(value);
-    setPage(0);
-  };
+  return (
+    <AdminQueueView
+      eyebrow={`Registry · ${SESSION_LABEL}`}
+      filters={filters}
+      onFilters={setFilters}
+      counts={Object.fromEntries(TABS.map((item) => [item.value, inUnit.filter((submission) => inTab(submission, item.value)).length])) as Record<QueueTab, number>}
+      units={units}
+      rows={rows.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).flatMap((submission) => {
+        const student = studentById(submission.studentId);
+        const unit = unitOf(submission);
+        if (!student) return [];
+        return {
+          id: submission.id,
+          student,
+          clearance: unit?.clearances.find((clearance) => clearance.id === submission.clearanceId)?.name ?? CLEARANCE_NAME[submission.clearanceId],
+          unit: unit?.shortName ?? '—',
+          waiting: <Waiting submission={submission} />,
+          officer: reviewerFor(unit, submission.clearanceId)?.name,
+        };
+      })}
+      total={rows.length}
+      onOpen={onOpen}
+      onManageUnits={onManageUnits}
+    />
+  );
+}
+
+export interface AdminQueueFilters {
+  tab: QueueTab;
+  unitId: string;
+  sort: 'oldest' | 'newest';
+  page: number;
+}
+
+interface AdminQueueViewProps {
+  eyebrow: string;
+  filters: AdminQueueFilters;
+  onFilters: (filters: AdminQueueFilters) => void;
+  counts: Record<QueueTab, number>;
+  units: { id: string; name: string }[];
+  /** The page being shown, out of `total`. */
+  rows: { id: string; student: Pick<StudentRecord, 'name' | 'matric' | 'avatar'>; clearance: string; unit: string; waiting: React.ReactNode; officer?: string }[];
+  total: number;
+  busy?: boolean;
+  onOpen: (id: string) => void;
+  onManageUnits: () => void;
+}
+
+export function AdminQueueView({ eyebrow, filters, onFilters, counts, units, rows, total, busy, onOpen, onManageUnits }: AdminQueueViewProps) {
+  const { tab, unitId, sort, page } = filters;
+  const change = (next: Partial<AdminQueueFilters>) => onFilters({ ...filters, page: 0, ...next });
 
   return (
     <PageBody className="gap-6">
       <PageHeader
-        eyebrow={`Registry · ${SESSION_LABEL}`}
+        eyebrow={eyebrow}
         title="Clearance Queue"
         subtitle="Everything waiting across all units. You oversee from here: only each unit’s reviewing officer can approve or return a step."
         actions={
@@ -87,15 +133,15 @@ export default function AdminQueueContent({ submissions, units, initialTab, stud
           <Segmented<QueueTab>
             label="Filter by status"
             value={tab}
-            onChange={change(setTab)}
-            tabs={TABS.map((item) => ({ ...item, count: inUnit.filter((submission) => inTab(submission, item.value)).length }))}
+            onChange={(value) => change({ tab: value })}
+            tabs={TABS.map((item) => ({ ...item, count: counts[item.value] }))}
           />
           <div className="flex gap-3">
-            <Select label="Unit" value={unitId} onChange={change(setUnitId)} options={[{ value: 'all', label: 'All units' }, ...units.map((unit) => ({ value: unit.id, label: unit.name }))]} />
+            <Select label="Unit" value={unitId} onChange={(value) => change({ unitId: value })} options={[{ value: 'all', label: 'All units' }, ...units.map((unit) => ({ value: unit.id, label: unit.name }))]} />
             <Select
               label="Sort"
               value={sort}
-              onChange={change(setSort)}
+              onChange={(value) => change({ sort: value })}
               options={[
                 { value: 'oldest', label: 'Oldest first' },
                 { value: 'newest', label: 'Newest first' },
@@ -105,7 +151,7 @@ export default function AdminQueueContent({ submissions, units, initialTab, stud
         </div>
 
         <Card className="overflow-hidden">
-          {rows.length === 0 ? (
+          {total === 0 && !busy ? (
             <div className="flex flex-col items-center gap-3.5 px-5 py-24 text-center">
               <BadgeCheckIcon />
               <h2 className="font-jakarta text-[24px] font-extrabold leading-[30px] tracking-[-0.12px] text-[#13241A]">Nothing here</h2>
@@ -114,28 +160,24 @@ export default function AdminQueueContent({ submissions, units, initialTab, stud
           ) : (
             <>
               <Table label="Submissions" columns={COLUMNS}>
-                {rows.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map((submission) => {
-                  const student = studentById(submission.studentId);
-                  const unit = unitOf(submission);
-                  const officer = reviewerFor(unit, submission.clearanceId);
-                  if (!student) return null;
+                {rows.map(({ id, student, clearance, unit, waiting, officer }) => {
                   return (
-                    <TableRow key={submission.id} columns={COLUMNS} className="h-[75px]">
+                    <TableRow key={id} columns={COLUMNS} className="h-[75px]">
                       <StudentCell name={student.name} matric={student.matric} src={student.avatar} />
                       <Cell>
-                        <span className="text-[14px] font-medium leading-[17px] text-[#13241A]">{unit?.clearances.find((clearance) => clearance.id === submission.clearanceId)?.name ?? CLEARANCE_NAME[submission.clearanceId]}</span>
+                        <span className="text-[14px] font-medium leading-[17px] text-[#13241A]">{clearance}</span>
                       </Cell>
                       <Cell className="pr-3">
-                        <span className="text-[13px] leading-4 text-[#33463A]">{unit?.shortName ?? '—'}</span>
+                        <span className="text-[13px] leading-4 text-[#33463A]">{unit}</span>
                       </Cell>
                       <Cell>
-                        <Waiting submission={submission} />
+                        {waiting}
                       </Cell>
                       <Cell className="pr-3">
-                        <span className={`text-[13px] leading-4 ${officer ? 'text-[#33463A]' : 'text-[#B42318]'}`}>{officer?.name ?? 'No officer'}</span>
+                        <span className={`text-[13px] leading-4 ${officer ? 'text-[#33463A]' : 'text-[#B42318]'}`}>{officer || 'No officer'}</span>
                       </Cell>
                       <Cell className="justify-end">
-                        <Button variant="outline" aria-label={`View ${student.name}`} onClick={() => onOpen(submission.id)}>
+                        <Button variant="outline" aria-label={`View ${student.name}`} onClick={() => onOpen(id)}>
                           View
                         </Button>
                       </Cell>
@@ -143,7 +185,7 @@ export default function AdminQueueContent({ submissions, units, initialTab, stud
                   );
                 })}
               </Table>
-              <Pager page={page} pageSize={PAGE_SIZE} total={rows.length} noun="submissions" onPage={setPage} />
+              <Pager page={page} pageSize={PAGE_SIZE} total={total} noun="submissions" onPage={(next) => change({ page: next })} />
             </>
           )}
         </Card>

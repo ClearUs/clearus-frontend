@@ -27,7 +27,10 @@ const COLUMNS = [
 
 type Filter = 'all' | 'active' | 'needs';
 
-const matches = (unit: Unit, filter: Filter) => filter === 'all' || (filter === 'needs') === (unit.officers.length === 0);
+/** Invited officers count on the sample school; a school's own API says whether anyone can review. */
+const needsOfficer = (unit: Unit) => unit.needsOfficer ?? unit.officers.length === 0;
+
+const matches = (unit: Unit, filter: Filter) => filter === 'all' || (filter === 'needs') === needsOfficer(unit);
 
 export type OfficerAction = 'permissions' | 'lead' | 'remove';
 
@@ -151,7 +154,7 @@ export default function UnitsContent({ schoolCode, units, selectedId, onSelect, 
                   <Cell className="gap-2 pr-3">
                     <UnitPeople officers={unit.officers} />
                   </Cell>
-                  <Cell>{unit.officers.length ? <Chip>Active</Chip> : <Chip tone="danger">Needs officer</Chip>}</Cell>
+                  <Cell>{!needsOfficer(unit) ? <Chip>Active</Chip> : <Chip tone="danger">Needs officer</Chip>}</Cell>
                 </TableRow>
               );
             })}
@@ -188,6 +191,7 @@ type UnitDetailProps = { unit: Unit } & Pick<UnitsContentProps, 'onAddOfficer' |
 
 function UnitDetail({ unit, onAddOfficer, onEditPermissions, onRename, onRemove, onOfficerAction }: UnitDetailProps) {
   const used = unit.clearances.filter((clearance) => !clearance.planned);
+  const catalog = unit.catalog ?? PERMISSIONS;
   const steps = used.reduce((total, clearance) => total + clearance.steps, 0);
 
   return (
@@ -240,7 +244,7 @@ function UnitDetail({ unit, onAddOfficer, onEditPermissions, onRename, onRemove,
                 <Avatar name={officer.name} src={officer.avatar} size={40} />
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <p className="truncate text-[14px] font-semibold leading-[17px] text-[#13241A]">{officer.name}</p>
-                  <p className="overflow-hidden whitespace-nowrap text-[12px] leading-[15px] text-[#5E7165]">{[officer.jobTitle, ROLE_LABEL[officer.role]].filter(Boolean).join(' · ')}</p>
+                  <p className="overflow-hidden whitespace-nowrap text-[12px] leading-[15px] text-[#5E7165]">{[officer.jobTitle, officer.role && ROLE_LABEL[officer.role]].filter(Boolean).join(' · ')}</p>
                   <p className="truncate text-[12px] leading-[15px] text-[#8A9A90]" title={officer.email}>
                     {officer.email}
                   </p>
@@ -258,7 +262,7 @@ function UnitDetail({ unit, onAddOfficer, onEditPermissions, onRename, onRemove,
               <div className="flex items-center gap-2">
                 <h3 className="font-jakarta text-[15px] font-bold leading-[19px] text-[#13241A]">Permissions</h3>
                 <span className="flex h-[19px] items-center rounded-full border border-[#BBF7D0] bg-[#F0FDF4] px-2 text-[11px] font-semibold leading-[13px] text-[#15803D]">
-                  {unit.permissions.length} of {PERMISSIONS.length}
+                  {unit.permissions.length} of {catalog.length}
                 </span>
               </div>
               <TextButton className="text-[14px] leading-[17px]" aria-label="Edit unit permissions" onClick={() => onEditPermissions(unit)}>
@@ -266,7 +270,7 @@ function UnitDetail({ unit, onAddOfficer, onEditPermissions, onRename, onRemove,
               </TextButton>
             </div>
             <ul className="rounded-[14px] border border-[#E2EBE5] px-3.5 py-1.5">
-              {PERMISSIONS.map((permission) => {
+              {catalog.map((permission) => {
                 const on = unit.permissions.includes(permission.id);
                 return (
                   <li key={permission.id} className="flex h-9 items-center gap-2.5">
@@ -362,7 +366,7 @@ function OfficerMenu({ officer, onAction }: { officer: UnitOfficer; onAction: (a
             <button type="button" role="menuitem" onClick={() => choose('permissions')} className={`${item} text-[#13241A] hover:bg-[#F7FBF8] focus-visible:bg-[#F0FDF4]`}>
               Edit permissions
             </button>
-            {officer.role !== 'lead' && (
+            {officer.role && officer.role !== 'lead' && (
               <button type="button" role="menuitem" onClick={() => choose('lead')} className={`${item} text-[#13241A] hover:bg-[#F7FBF8] focus-visible:bg-[#F0FDF4]`}>
                 Make lead reviewer
               </button>

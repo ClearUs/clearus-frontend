@@ -4,10 +4,9 @@ import { TEMPORARY_PRESENTATION_DEMO_MODE } from '@/lib/mode';
 import type { Institution } from '@/types';
 
 /**
- * Password reset by emailed link, as designed. The API only has a reset with a
- * 6-digit code so far, so these three functions are the place to connect the
- * link. Until then demo mode pretends, and with demo mode off nothing is sent
- * and every link counts as expired.
+ * Password reset by emailed link, as designed. The API resets with a 6-digit
+ * code instead, so real accounts use `/api/auth/reset-password`. Only demo mode
+ * uses these; with it off nothing is sent and every link counts as expired.
  */
 type Result = { ok: true; simulated: boolean } | { ok: false; status: number; detail: string; code?: string };
 

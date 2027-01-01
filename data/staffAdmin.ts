@@ -47,15 +47,21 @@ export function adminFromUser(user: User): StaffProfile {
     staffId: user.staffId ?? user.id,
     email: user.email,
     phone: '',
-    clearanceId: 'bursary',
+    live: true,
   };
 }
 
 /* ─── Units, officers and permissions ─── */
 
-export type PermissionId = 'review' | 'decide' | 'remind' | 'students' | 'download';
+export type PermissionId = string;
 
-export const PERMISSIONS: { id: PermissionId; label: string; detail: string }[] = [
+export interface Permission {
+  id: PermissionId;
+  label: string;
+  detail: string;
+}
+
+export const PERMISSIONS: Permission[] = [
   { id: 'review', label: 'Review clearances', detail: 'Open submitted clearances in the unit’s queue' },
   { id: 'decide', label: 'Approve or return steps', detail: 'Decide on each document in a clearance' },
   { id: 'remind', label: 'Send reminders', detail: 'Remind students who have steps waiting' },
@@ -73,7 +79,8 @@ export interface UnitOfficer {
   id: string;
   name: string;
   jobTitle?: string;
-  role: OfficerRole;
+  /** Only the sample school has lead reviewers. */
+  role?: OfficerRole;
   email: string;
   status: 'active' | 'invited';
   avatar?: string;
@@ -102,7 +109,11 @@ export interface Unit {
   /** Clearances this unit looks after; filled in from the Clearance Builder. */
   clearances: UnitClearance[];
   permissions: PermissionId[];
+  /** What this school's units can be allowed to do, when it differs from the sample list. */
+  catalog?: Permission[];
   officers: UnitOfficer[];
+  /** Nobody can review for it, whoever was invited. */
+  needsOfficer?: boolean;
   averageReview?: string;
   /** Share of students cleared, out of 100. */
   cleared: number;
@@ -255,7 +266,7 @@ export interface AuditEntry {
   time: string;
   daysAgo: number;
   staff: string;
-  staffUnit: string;
+  staffUnit?: string;
   avatar?: string;
   action: string;
   /** Student for a decision, otherwise what was changed. */

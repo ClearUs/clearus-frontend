@@ -7,8 +7,9 @@ export interface DirectorySchool {
   /** Name on the portal button, when it differs from the code. */
   shortName?: string;
   city?: string;
-  state: string;
-  type: SchoolType;
+  /** Not known for every school the API lists. */
+  state?: string;
+  type?: SchoolType;
   students?: number;
   crest?: string;
 }

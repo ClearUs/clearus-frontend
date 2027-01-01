@@ -59,7 +59,23 @@ const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visi
 const filesLabel = ({ fileTypes, maxMb }: BuilderStep) =>
   `${fileTypes.length > 1 ? `${fileTypes.slice(0, -1).join(', ')} or ${fileTypes.at(-1)}` : fileTypes[0]} · up to ${maxMb} MB`;
 
+/** How the editor behaves on a school's own data. */
+export interface LiveEditor {
+  busy: boolean;
+  /** What was tried when problems were found. */
+  tried?: 'save' | 'publish';
+  /** Students have begun it, so only new steps can be added. */
+  locked: boolean;
+  changed: boolean;
+  sizes: number[];
+  prerequisites?: { id: string; name: string }[];
+  /** Stores a sample file and returns what the step keeps of it. */
+  uploadSample: (file: File, unitId: string) => Promise<{ sample: string; sampleId: string }>;
+  explain: (error: unknown) => string;
+}
+
 interface BuilderEditorContentProps {
+  live?: LiveEditor;
   clearance: BuilderClearance;
   clearances: BuilderClearance[];
   units: Unit[];
@@ -92,12 +108,16 @@ export default function BuilderEditorContent({
   onDiscard,
   onSave,
   onPublish,
+  live,
 }: BuilderEditorContentProps) {
   const inspector = useRef<HTMLDivElement>(null);
   const { draft, published } = clearance;
   const unit = units.find((item) => item.id === draft.unitId);
   const officer = officerIn(unit, draft.officerId);
-  const changed = hasDraftChanges(clearance);
+  const changed = live ? live.changed : hasDraftChanges(clearance);
+  const saved = live ? clearance.saved : published;
+  // Steps students already have stay as they are; one that was only just added can still change.
+  const isFixed = (id: string) => Boolean(live?.locked && saved?.steps.some((step) => step.id === id));
   const selected = draft.steps.find((step) => step.id === selectedStepId) ?? draft.steps[0];
   const position = draft.steps.findIndex((step) => step === selected);
 
@@ -120,7 +140,8 @@ export default function BuilderEditorContent({
     if (window.matchMedia('(max-width: 1279px)').matches) requestAnimationFrame(() => inspector.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
   };
 
-  const others = clearances.filter((other) => other.id !== clearance.id && !isUntouched(other) && !dependsOn(other.id, clearance.id, clearances));
+  const allowed = live?.prerequisites;
+  const others = clearances.filter((other) => other.id !== clearance.id && !isUntouched(other) && !dependsOn(other.id, clearance.id, clearances) && (!live || (other.saved && (!allowed || allowed.some((item) => item.id === other.id)))));
 
   return (
     <PageBody className="gap-6">
@@ -139,15 +160,18 @@ export default function BuilderEditorContent({
           </p>
         </div>
         <div className="flex flex-wrap items-start gap-3 lg:shrink-0">
-          {published && (
-            <Button variant="ghost" disabled={!changed} onClick={onDiscard}>
+          {(live ? saved : published) && (
+            <Button variant="ghost" disabled={!changed || live?.busy} onClick={onDiscard}>
               Discard changes
             </Button>
           )}
-          <Button variant="outline" onClick={onSave}>
-            Save draft
-          </Button>
-          <Button className="disabled:bg-[#E2EBE5] disabled:text-[#8A9A90] disabled:opacity-100" disabled={draft.steps.length === 0 || (clearance.live && !changed)} onClick={onPublish}>
+          {/* On a school's own data, saving a published clearance is publishing it. */}
+          {!(live && clearance.live) && (
+            <Button variant="outline" disabled={live && (!changed || live.busy)} onClick={onSave}>
+              Save draft
+            </Button>
+          )}
+          <Button className="disabled:bg-[#E2EBE5] disabled:text-[#8A9A90] disabled:opacity-100" disabled={draft.steps.length === 0 || (clearance.live && !changed) || live?.busy} onClick={onPublish}>
             Review & publish
           </Button>
         </div>
@@ -167,7 +191,7 @@ export default function BuilderEditorContent({
             <Alert22Icon className="shrink-0" />
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 py-0.5">
               <span className="text-[15px] font-semibold leading-[18px] text-[#B42318]">
-                {problems.count} {problems.count === 1 ? 'thing' : 'things'} to fix before you can publish.
+                {problems.count} {problems.count === 1 ? 'thing' : 'things'} to fix before you can {live?.tried ?? 'publish'}.
               </span>
               <span className="text-[14px] leading-[17px] text-[#33463A]">{problems.summary.join(' ')}</span>
             </p>
@@ -175,9 +199,15 @@ export default function BuilderEditorContent({
         )}
       </AnimatePresence>
 
+      {live?.locked && (
+        <DialogNote plain icon={<Info18GreenIcon />}>
+          Students have begun this clearance, so its settings and steps can’t be changed. You can still add a step, which is given to every student who has not handed it in.
+        </DialogNote>
+      )}
+
       <Card className="flex flex-col gap-[18px] p-6">
         <h2 className="font-jakarta text-[18px] font-bold leading-[23px] text-[#13241A]">Clearance settings</h2>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <fieldset disabled={live?.locked} className="grid min-w-0 grid-cols-1 gap-4 disabled:opacity-60 sm:grid-cols-2 xl:grid-cols-4">
           <Field size="lg" errorIcon label="Clearance name" placeholder="e.g. Hostel Clearance" value={draft.name} error={problems?.name} onChange={(event) => set({ name: event.target.value })} />
           <SelectField
             size="lg"
@@ -189,15 +219,15 @@ export default function BuilderEditorContent({
             options={units.map(({ id, name }) => ({ value: id, label: name }))}
             onChange={(unitId) => set({ unitId, officerId: undefined })}
           />
-          <OfficerPicker unit={unit} officerId={officer?.id} error={problems?.officer} onChange={(officerId) => set({ officerId })} onAddOfficer={onAddOfficer} />
+          <OfficerPicker anyone={Boolean(live)} unit={unit} officerId={officer?.id} error={problems?.officer} onChange={(officerId) => set({ officerId })} onAddOfficer={onAddOfficer} />
           <SelectField
             size="lg"
             label="Opens for students"
             value={others.some((other) => other.id === draft.opensAfter) ? (draft.opensAfter ?? 'now') : 'now'}
             options={[{ value: 'now', label: 'Opens immediately' }, ...others.map((other) => ({ value: other.id, label: `After ${nameOf(other.draft)}` }))]}
-            onChange={(value) => set({ opensAfter: value === 'now' ? undefined : value })}
+            onChange={(value) => set({ opensAfter: value === 'now' ? undefined : value, ...(live && { alsoAfter: [] }) })}
           />
-        </div>
+        </fieldset>
       </Card>
 
       <div className="flex flex-col items-stretch gap-6 xl:flex-row xl:items-start">
@@ -222,7 +252,7 @@ export default function BuilderEditorContent({
             <>
               <Reorder.Group axis="y" values={draft.steps.map((step) => step.id)} onReorder={(ids) => onChange((current) => ({ ...current, steps: ids.flatMap((id) => current.steps.filter((step) => step.id === id)) }))} className="flex flex-col gap-4">
                 {draft.steps.map((step, index) => (
-                  <StepRow key={step.id} step={step} position={index + 1} selected={step === selected} attention={Boolean(problems?.steps[step.id])} onSelect={() => select(step.id)} onMove={(by) => moveStep(step.id, by)} />
+                  <StepRow key={step.id} step={step} position={index + 1} selected={step === selected} attention={Boolean(problems?.steps[step.id])} onSelect={() => select(step.id)} onMove={(by) => moveStep(step.id, by)} fixed={Boolean(live?.locked)} />
                 ))}
               </Reorder.Group>
               <AddButton onClick={onAddStep}>Add step</AddButton>
@@ -237,8 +267,12 @@ export default function BuilderEditorContent({
               step={selected}
               position={position + 1}
               total={draft.steps.length}
-              original={published?.steps.find((step) => step.id === selected.id)}
-              unsaved={changed || !published}
+              fixed={isFixed(selected.id)}
+              orderFixed={Boolean(live?.locked)}
+              live={live}
+              unitId={draft.unitId}
+              original={saved?.steps.find((step) => step.id === selected.id)}
+              unsaved={changed || !saved}
               problem={problems?.steps[selected.id]}
               onChange={(values) => setStep(selected.id, values)}
               onMove={(by) => moveStep(selected.id, by)}
@@ -256,6 +290,8 @@ export default function BuilderEditorContent({
 /* ─── Reviewing officer ─── */
 
 interface OfficerPickerProps {
+  /** Every officer of the unit reviews, so there is nobody to choose. */
+  anyone?: boolean;
   unit?: Unit;
   officerId?: string;
   error?: string;
@@ -263,13 +299,15 @@ interface OfficerPickerProps {
   onAddOfficer: (unitId: string) => void;
 }
 
-function OfficerPicker({ unit, officerId, error, onChange, onAddOfficer }: OfficerPickerProps) {
+function OfficerPicker({ anyone, unit, officerId, error, onChange, onAddOfficer }: OfficerPickerProps) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const id = useId();
   const chosen = officerIn(unit, officerId);
+  const active = unit?.officers.filter((officer) => officer.status === 'active').length ?? 0;
+  const shown = anyone && active > 1 ? `${active} officers` : chosen && (chosen.jobTitle ?? chosen.name);
 
   useEffect(() => {
     if (!open) return;
@@ -323,7 +361,7 @@ function OfficerPicker({ unit, officerId, error, onChange, onAddOfficer }: Offic
           error ? 'border-[#B42318]' : open ? 'border-[#16A34A] shadow-[0_0_0_3px_rgba(22,163,74,0.18)]' : 'border-[#C9D8CE] focus-visible:border-[#16A34A] focus-visible:shadow-[0_0_0_3px_rgba(22,163,74,0.18)]'
         }`}
       >
-        <span className={`min-w-0 flex-1 truncate ${chosen ? 'text-[#13241A]' : 'text-[#8A9A90]'}`}>{chosen ? (chosen.jobTitle ?? chosen.name) : unit ? 'Select an officer' : 'Select a unit first'}</span>
+        <span className={`min-w-0 flex-1 truncate ${chosen ? 'text-[#13241A]' : 'text-[#8A9A90]'}`}>{shown ? shown : unit ? (anyone ? 'No officer yet' : 'Select an officer') : 'Select a unit first'}</span>
         <Chevron18Icon className="shrink-0" />
       </button>
       {error && (
@@ -347,6 +385,17 @@ function OfficerPicker({ unit, officerId, error, onChange, onAddOfficer }: Offic
             <p className="px-3 py-2 text-[11px] font-semibold uppercase leading-[13px] text-[#8A9A90]">{unit.name}</p>
             {unit.officers.map((officer) => {
               const active = officer.id === officerId;
+              if (anyone) {
+                return (
+                  <div key={officer.id} className="flex min-h-[54px] w-full items-center gap-3 rounded-xl px-3 py-2.5">
+                    <Avatar name={officer.name} src={officer.avatar} size={34} />
+                    <span className="flex min-w-0 flex-1 flex-col gap-px">
+                      <span className="truncate text-[14px] font-semibold leading-[17px] text-[#13241A]">{officer.jobTitle ?? officer.name}</span>
+                      <span className="truncate text-[13px] leading-4 text-[#5E7165]">{officer.status === 'invited' ? `${officer.name} · invited` : officer.name}</span>
+                    </span>
+                  </div>
+                );
+              }
               return (
                 <button
                   key={officer.id}
@@ -395,11 +444,13 @@ interface StepRowProps {
   position: number;
   selected: boolean;
   attention: boolean;
+  /** The order cannot change any more. */
+  fixed?: boolean;
   onSelect: () => void;
   onMove: (by: number) => void;
 }
 
-function StepRow({ step, position, selected, attention, onSelect, onMove }: StepRowProps) {
+function StepRow({ step, position, selected, attention, fixed, onSelect, onMove }: StepRowProps) {
   const controls = useDragControls();
   const signOff = step.type === 'signoff';
   return (
@@ -409,7 +460,7 @@ function StepRow({ step, position, selected, attention, onSelect, onMove }: Step
           attention ? 'border-[#B42318]' : selected ? 'border-[#16A34A] shadow-[0_0_0_4px_rgba(22,163,74,0.14)]' : 'border-[#E2EBE5] hover:border-[#BBF7D0]'
         }`}
       >
-        <DragHandle label={`Move ${titleOf(step)}. Step ${position}`} onStart={(event) => controls.start(event)} onMove={onMove} />
+        {!fixed && <DragHandle label={`Move ${titleOf(step)}. Step ${position}`} onStart={(event) => controls.start(event)} onMove={onMove} />}
         <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-jakarta text-[15px] font-bold leading-[19px] transition-colors ${selected ? 'bg-[#16A34A] text-white' : 'border border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]'}`}>{position}</span>
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
@@ -466,6 +517,11 @@ interface StepInspectorProps {
   total: number;
   /** The published copy of this step; new steps have none and are drawn a little smaller. */
   original?: BuilderStep;
+  /** Students already have this step. */
+  fixed?: boolean;
+  orderFixed?: boolean;
+  live?: LiveEditor;
+  unitId?: string;
   unsaved: boolean;
   problem?: StepProblem;
   onChange: (values: Partial<BuilderStep>) => void;
@@ -475,7 +531,7 @@ interface StepInspectorProps {
 
 const SMALL_LABEL = 'text-[13px] leading-4 text-[#33463A]';
 
-function StepInspector({ step, position, total, original, unsaved, problem, onChange, onMove, onDelete }: StepInspectorProps) {
+function StepInspector({ step, position, total, original, fixed, orderFixed, live, unitId, unsaved, problem, onChange, onMove, onDelete }: StepInspectorProps) {
   const isNew = !original;
   const signOff = step.type === 'signoff';
   const small = isNew || signOff;
@@ -492,11 +548,12 @@ function StepInspector({ step, position, total, original, unsaved, problem, onCh
           </p>
           <h2 className="font-jakarta text-[20px] font-bold leading-[25px] text-[#13241A]">{isNew ? 'New step' : 'Edit step'}</h2>
         </div>
-        <button type="button" aria-label="Delete step" onClick={onDelete} className={`flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[#E2EBE5] transition-colors hover:border-[#FEE4E2] hover:bg-[#FEE4E2] ${FOCUS}`}>
+        <button type="button" aria-label="Delete step" disabled={fixed} onClick={onDelete} className={`flex disabled:invisible h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[#E2EBE5] transition-colors hover:border-[#FEE4E2] hover:bg-[#FEE4E2] ${FOCUS}`}>
           <Trash18Icon />
         </button>
       </div>
 
+      <fieldset disabled={fixed} className="flex min-w-0 flex-col gap-[18px] disabled:opacity-60">
       <Field size="lg" errorIcon label="Step title" placeholder={isNew ? 'e.g. Upload library fines receipt' : 'Step title'} value={step.title} error={problem?.title} onChange={(event) => onChange({ title: event.target.value })} />
 
       <div className="flex flex-col gap-1.5">
@@ -522,7 +579,8 @@ function StepInspector({ step, position, total, original, unsaved, problem, onCh
         </div>
       </div>
 
-      {step.type === 'form' ? (
+      {step.type === 'form' && !live ? (
+
         <DialogNote plain icon={<Info18GreenIcon />}>
           {problem?.type ?? 'Setting up a form isn’t ready yet. Choose another step type to publish this step.'}
         </DialogNote>
@@ -546,7 +604,7 @@ function StepInspector({ step, position, total, original, unsaved, problem, onCh
             onChange={(event) => onChange({ instructions: event.target.value })}
           />
 
-          {signOff ? (
+          {signOff && live ? null : signOff ? (
             <Checklist items={step.checklist} error={problem?.checklist} onChange={(checklist) => onChange({ checklist })} />
           ) : (
             <>
@@ -578,7 +636,7 @@ function StepInspector({ step, position, total, original, unsaved, problem, onCh
                     Max {step.maxMb} MB
                     {!small && <Chevron14Icon />}
                     <select aria-label="Largest file size" value={step.maxMb} onChange={(event) => onChange({ maxMb: Number(event.target.value) })} className="absolute inset-0 h-full w-full cursor-pointer appearance-none opacity-0">
-                      {MAX_SIZES.map((size) => (
+                      {(live?.sizes ?? MAX_SIZES).map((size) => (
                         <option key={size} value={size}>
                           Max {size} MB
                         </option>
@@ -588,21 +646,21 @@ function StepInspector({ step, position, total, original, unsaved, problem, onCh
                 </div>
               </div>
 
-              <SampleFile small={small} sample={step.sample} onChange={(sample) => onChange({ sample })} />
+              <SampleFile small={small} sample={step.sample} problem={live && problem?.type} upload={live && ((file) => (unitId ? live.uploadSample(file, unitId) : Promise.reject(new Error('unit'))))} explain={(error) => (unitId ? (live?.explain(error) ?? '') : 'Choose the assigned unit first, then add the file.')} onChange={onChange} />
             </>
           )}
 
-          <ToggleRow label="Required to finish this clearance" checked={step.required} onChange={(required) => onChange({ required })} />
-          {!signOff && <ToggleRow label="Students can attach from their vault" checked={step.fromVault} onChange={(fromVault) => onChange({ fromVault })} />}
+          {!live && <ToggleRow label="Required to finish this clearance" checked={step.required} onChange={(required) => onChange({ required })} />}
+          {!live && !signOff && <ToggleRow label="Students can attach from their vault" checked={step.fromVault} onChange={(fromVault) => onChange({ fromVault })} />}
 
           {!small && (
             <div className="flex flex-wrap items-center justify-between gap-x-1 gap-y-2">
-              <p role="status" className={`text-[12px] leading-[15px] ${problem ? 'text-[#B42318]' : 'text-[#8A9A90]'}`}>{problem ? 'Not saved: fix the errors' : unsaved ? 'Saved to draft just now' : ''}</p>
+              <p role="status" className={`text-[12px] leading-[15px] ${problem ? 'text-[#B42318]' : 'text-[#8A9A90]'}`}>{problem ? 'Not saved: fix the errors' : unsaved ? (live ? 'Not saved yet' : 'Saved to draft just now') : ''}</p>
               <div className="flex gap-2">
-                <MoveButton icon={<ArrowUp14Icon />} disabled={position === 1} onClick={() => onMove(-1)}>
+                <MoveButton icon={<ArrowUp14Icon />} disabled={position === 1 || Boolean(orderFixed)} onClick={() => onMove(-1)}>
                   Move up
                 </MoveButton>
-                <MoveButton icon={<ArrowDown14Icon />} disabled={position === total} onClick={() => onMove(1)}>
+                <MoveButton icon={<ArrowDown14Icon />} disabled={position === total || Boolean(orderFixed)} onClick={() => onMove(1)}>
                   Move down
                 </MoveButton>
               </div>
@@ -610,6 +668,7 @@ function StepInspector({ step, position, total, original, unsaved, problem, onCh
           )}
         </>
       )}
+      </fieldset>
     </motion.section>
   );
 }
@@ -638,20 +697,42 @@ function ToggleRow({ label, checked, onChange }: { label: string; checked: boole
 }
 
 const SAMPLE_LIMIT_MB = 20;
+const STORED_LIMIT_MB = 5;
 const SAMPLE_EXTENSIONS = FILE_TYPES.flatMap((type) => FILE_EXTENSIONS[type]);
 
-function SampleFile({ small, sample, onChange }: { small: boolean; sample?: string; onChange: (sample?: string) => void }) {
+interface SampleFileProps {
+  small: boolean;
+  sample?: string;
+  problem?: string;
+  /** Stores the file. Without it only the name is kept, as on the sample school. */
+  upload?: (file: File) => Promise<{ sample: string; sampleId: string }>;
+  explain: (error: unknown) => string;
+  onChange: (values: { sample?: string; sampleId?: string }) => void;
+}
+
+function SampleFile({ small, sample, problem, upload: store, explain, onChange }: SampleFileProps) {
+  const limit = store ? STORED_LIMIT_MB : SAMPLE_LIMIT_MB;
+  const [sending, setSending] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
-  const [error, setError] = useState('');
+  const [refused, setError] = useState('');
+  const error = refused || (sample ? '' : problem);
 
-  const take = (file?: File) => {
-    if (!file) return;
+  const take = async (file?: File) => {
+    if (!file || sending) return;
     if (!SAMPLE_EXTENSIONS.some((extension) => file.name.toLowerCase().endsWith(extension))) return setError('Use a PDF, JPG or PNG file.');
     if (file.size === 0) return setError('This file is empty. Choose another one.');
-    if (file.size > SAMPLE_LIMIT_MB * 1024 * 1024) return setError(`Use a file smaller than ${SAMPLE_LIMIT_MB} MB.`);
+    if (file.size > limit * 1024 * 1024) return setError(`Use a file smaller than ${limit} MB.`);
     setError('');
-    onChange(file.name);
+    if (!store) return onChange({ sample: file.name });
+    setSending(true);
+    try {
+      onChange(await store(file));
+    } catch (reason) {
+      setError(explain(reason));
+    } finally {
+      setSending(false);
+    }
   };
 
   const box = `flex w-full items-center rounded-xl border px-3.5 ${small ? 'h-12 gap-2.5 text-[13px] leading-4' : 'h-[50px] gap-3 text-[14px] leading-[17px]'}`;
@@ -676,7 +757,7 @@ function SampleFile({ small, sample, onChange }: { small: boolean; sample?: stri
         <div className={`${box} border-[#BBF7D0] bg-[#F0FDF4]`}>
           <FileGreen20Icon className="shrink-0" />
           <span className="min-w-0 flex-1 truncate text-[#13241A]">{sample}</span>
-          <button type="button" aria-label={`Remove ${sample}`} onClick={() => onChange(undefined)} className={`shrink-0 cursor-pointer rounded-md p-1.5 ${FOCUS}`}>
+          <button type="button" aria-label={`Remove ${sample}`} onClick={() => onChange(store ? { sample: undefined, sampleId: undefined } : { sample: undefined })} className={`shrink-0 cursor-pointer rounded-md p-1.5 ${FOCUS}`}>
             <Close14Icon />
           </button>
         </div>
@@ -698,7 +779,7 @@ function SampleFile({ small, sample, onChange }: { small: boolean; sample?: stri
           className={`${box} cursor-pointer border-dashed text-left text-[#5E7165] transition-colors hover:border-[#16A34A] ${FOCUS} ${over ? 'border-[#16A34A] bg-[#DCFCE7]' : `border-[#BBF7D0] ${small ? 'bg-[#F0FDF4]' : 'bg-[#F7FBF8]'}`}`}
         >
           {upload}
-          Drop a sample file here or browse
+          {sending ? 'Uploading your file…' : 'Drop a sample file here or browse'}
         </button>
       )}
       {error && (

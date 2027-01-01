@@ -2,7 +2,7 @@ import type { StudentState } from '@/data/studentClearances';
 
 export interface NotificationItem {
   id: string;
-  group: 'TODAY' | 'EARLIER THIS MONTH';
+  group: 'TODAY' | 'EARLIER THIS MONTH' | 'EARLIER';
   time: string;
   title: string;
   body: string;

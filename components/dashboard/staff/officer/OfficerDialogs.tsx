@@ -18,6 +18,9 @@ interface ReturnDialogProps {
   student: StudentRecord;
   onClose: () => void;
   onReturn: (message: string) => void;
+  /** Being saved: the dialog waits. */
+  busy?: boolean;
+  reasons?: typeof RETURN_REASONS;
 }
 
 export function ReturnDialog({ open, onClose, ...props }: ReturnDialogProps) {
@@ -28,10 +31,10 @@ export function ReturnDialog({ open, onClose, ...props }: ReturnDialogProps) {
   );
 }
 
-function ReturnForm({ student, onClose, onReturn }: Omit<ReturnDialogProps, 'open'>) {
-  const [message, setMessage] = useState(RETURN_REASONS[0].message);
+function ReturnForm({ student, onClose, onReturn, busy, reasons = RETURN_REASONS }: Omit<ReturnDialogProps, 'open'>) {
+  const [message, setMessage] = useState(reasons[0].message);
   const id = useId();
-  const chosen = RETURN_REASONS.find((reason) => reason.message === message);
+  const chosen = reasons.find((reason) => reason.message === message);
 
   return (
     <>
@@ -39,7 +42,7 @@ function ReturnForm({ student, onClose, onReturn }: Omit<ReturnDialogProps, 'ope
       <div className="flex flex-col gap-2">
         <span className={LABEL}>Common reasons</span>
         <div className="flex flex-wrap items-center gap-2">
-          {RETURN_REASONS.map((reason) => {
+          {reasons.map((reason) => {
             const active = chosen === reason;
             return (
               <button
@@ -68,7 +71,7 @@ function ReturnForm({ student, onClose, onReturn }: Omit<ReturnDialogProps, 'ope
         <Button variant="outline" onClick={onClose}>
           Cancel
         </Button>
-        <Button disabled={!message.trim()} onClick={() => onReturn(message.trim())}>
+        <Button disabled={busy || !message.trim()} onClick={() => onReturn(message.trim())}>
           Return to student
         </Button>
       </DialogActions>
@@ -85,9 +88,12 @@ interface ReminderDialogProps {
   clearanceNames: string[];
   onClose: () => void;
   onSend: () => void;
+  /** The email as the API will send it. */
+  preview?: { title: string; body: string };
+  busy?: boolean;
 }
 
-export function ReminderDialog({ open, student, openSteps, clearanceNames, onClose, onSend }: ReminderDialogProps) {
+export function ReminderDialog({ open, student, openSteps, clearanceNames, onClose, onSend, preview, busy }: ReminderDialogProps) {
   const steps = `${openSteps} open clearance ${openSteps === 1 ? 'step' : 'steps'}`;
   const short = clearanceNames.map((name) => name.replace(/ Clearance$/, ''));
   const names = short.length > 1 ? `${short.slice(0, -1).join(', ')} and ${short[short.length - 1]} clearances are` : `${short[0]} clearance is`;
@@ -98,16 +104,16 @@ export function ReminderDialog({ open, student, openSteps, clearanceNames, onClo
       </p>
       <div className="flex flex-col gap-2 rounded-xl border border-[#E2EBE5] bg-[#F7FBF8] p-4">
         <p className="text-[11px] font-semibold leading-[13px] tracking-[0.88px] text-[#8A9A90]">EMAIL PREVIEW</p>
-        <p className="text-[14px] font-semibold leading-[17px] text-[#13241A]">You still have {steps}</p>
+        <p className="text-[14px] font-semibold leading-[17px] text-[#13241A]">{preview?.title ?? `You still have ${steps}`}</p>
         <p className="text-[13px] leading-[19px] text-[#33463A]">
-          Hello {givenName(student)}, your {names} waiting on you. Sign in to ClearUs to continue.
+          {preview?.body ?? `Hello ${givenName(student)}, your ${names} waiting on you. Sign in to ClearUs to continue.`}
         </p>
       </div>
       <DialogActions>
         <Button variant="outline" onClick={onClose}>
           Cancel
         </Button>
-        <Button onClick={onSend}>Send reminder</Button>
+        <Button disabled={busy} onClick={onSend}>Send reminder</Button>
       </DialogActions>
     </Dialog>
   );

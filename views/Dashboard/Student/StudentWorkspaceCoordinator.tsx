@@ -5,9 +5,11 @@ import { MotionConfig } from 'framer-motion';
 import HeaderBar from '@/components/dashboard/student/HeaderBar';
 import SessionTimeout from '@/components/dashboard/student/SessionTimeoutModal';
 import StudentSidebar from '@/components/dashboard/student/Sidebar';
+import { LiveStudentPortalProvider } from '@/components/dashboard/student/shared/LiveStudentPortal';
 import { StudentDialogs, StudentScreen } from '@/components/dashboard/student/shared/StudentScreens';
 import { StudentPortalProvider, useStudentPortal } from '@/components/dashboard/student/shared/StudentPortal';
 import type { StudentState } from '@/data/studentClearances';
+import { TEMPORARY_PRESENTATION_DEMO_MODE } from '@/lib/mode';
 import type { Institution, User } from '@/types';
 
 const NARROW = '(max-width: 1023px)';
@@ -73,14 +75,22 @@ interface StudentWorkspaceProps {
   /** Demo mode can open the portal in any of the designed situations. */
   initialState?: StudentState;
   sessionEnding?: boolean;
+  /** The clearance an email link asks for. */
+  linked?: { clearanceId: string; stepId?: string };
 }
 
-export default function StudentWorkspaceCoordinator({ institution, user, initialState, sessionEnding }: StudentWorkspaceProps) {
+export default function StudentWorkspaceCoordinator({ institution, user, initialState, sessionEnding, linked }: StudentWorkspaceProps) {
   return (
     <MotionConfig reducedMotion="user">
-      <StudentPortalProvider institution={institution} user={user} initialState={initialState} initialDialog={sessionEnding ? { type: 'timeout' } : null}>
-        <Workspace />
-      </StudentPortalProvider>
+      {TEMPORARY_PRESENTATION_DEMO_MODE ? (
+        <StudentPortalProvider institution={institution} user={user} initialState={initialState} initialDialog={sessionEnding ? { type: 'timeout' } : null}>
+          <Workspace />
+        </StudentPortalProvider>
+      ) : (
+        <LiveStudentPortalProvider institution={institution} user={user} linked={linked}>
+          <Workspace />
+        </LiveStudentPortalProvider>
+      )}
     </MotionConfig>
   );
 }

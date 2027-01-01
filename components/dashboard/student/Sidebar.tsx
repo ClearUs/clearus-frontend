@@ -1,12 +1,11 @@
 'use client';
 
 import React from 'react';
-import Image from 'next/image';
 import type { User } from '@/types';
 import { CollapseIcon, HelpIcon, LogoIcon } from '@/components/dashboard/staff/shared/StaffIcons';
 import { HelpCardGlow } from '@/components/dashboard/staff/shared/StaffSidebar';
 import { Icon } from '@/components/dashboard/student/shared/StudentIcons';
-import { cx, FOCUS } from '@/components/dashboard/student/shared/StudentUI';
+import { cx, FOCUS, StudentPhoto } from '@/components/dashboard/student/shared/StudentUI';
 import type { StudentSection } from '@/components/dashboard/student/shared/StudentPortal';
 
 interface SidebarProps {
@@ -166,11 +165,11 @@ export default function StudentSidebar({
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden [scrollbar-width:thin]">
         <div className={cx('shrink-0 border-b-[1.2px] border-[#E2EBE5] py-5', collapsed ? 'flex justify-center' : 'pl-4 pr-[15px]')}>
           {collapsed ? (
-            <Image src="/images/profile.png" width={40} height={40} alt={user.name} className="h-10 w-10 rounded-full border border-[#E2EBE5] object-cover" />
+            <StudentPhoto user={user} size={40} />
           ) : (
             <div className="flex flex-col gap-3 rounded-2xl border border-[#E2EBE5] bg-white p-4">
               <div className="flex items-start justify-between">
-                <Image src="/images/profile.png" width={72} height={72} alt={user.name} className="h-[72px] w-[72px] rounded-full border border-[#E2EBE5] object-cover" />
+                <StudentPhoto user={user} size={72} />
                 <button
                   type="button"
                   onClick={() => onNavigate('settings')}

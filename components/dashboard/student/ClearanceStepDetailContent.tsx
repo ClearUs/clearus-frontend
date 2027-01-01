@@ -6,6 +6,7 @@ import { Icon } from '@/components/dashboard/student/shared/StudentIcons';
 import { useStudentPortal } from '@/components/dashboard/student/shared/StudentPortal';
 import { ActionButton, Breadcrumb, cx, FOCUS, Notice, Panel, StatusBadge, StatusMark, StudentPage, TwoColumns, type BadgeTone, type MarkKind } from '@/components/dashboard/student/shared/StudentUI';
 import { downloadVaultAsset } from '@/lib/api';
+import { saveFile } from '@/lib/live/api';
 import type { ClearanceItem, ClearanceStep, StepStatus } from '@/data/studentClearances';
 
 const STATUS: Record<StepStatus, { label: string; tone: BadgeTone; mark: MarkKind }> = {
@@ -23,18 +24,24 @@ const TITLE = 'font-jakarta text-[16px] font-bold leading-6 text-[#13241A]';
 const LINES = [60, 76, 76, 40, 76, 76, 50];
 
 export default function ClearanceStepDetailContent({ clearance, step }: { clearance: ClearanceItem; step: ClearanceStep }) {
-  const { goTo, openClearance, openDialog, openDocument } = useStudentPortal();
+  const { live, goTo, openClearance, openDialog, openDocument, showToast } = useStudentPortal();
   const number = clearance.steps.indexOf(step) + 1;
   const status = STATUS[step.status];
   const position = `Step ${number} of ${clearance.steps.length}`;
   const upload = () => openDialog({ type: 'upload', clearanceId: clearance.id, stepId: step.id });
   const { sample } = step;
 
+  const downloadSample = () => {
+    if (!sample) return;
+    if (!live) return downloadVaultAsset(`sample-${step.id}`, sample.name);
+    saveFile(sample.assetId!, sample.name, sample.url).catch(() => showToast({ tone: 'error', title: 'Download failed', body: 'Check your connection and try again.' }));
+  };
   const previewSample = () =>
+    sample &&
     openDialog({
       type: 'preview',
       sample: true,
-      document: { id: `sample-${step.id}`, fileName: sample.name, type: sample.type, size: sample.size, sizeBytes: 0, uploadedAt: '', usedIn: clearance.title, status: 'stored', pages: sample.pages },
+      document: { id: sample.assetId ?? `sample-${step.id}`, url: sample.url, fileName: sample.name, type: sample.type, size: sample.size, sizeBytes: 0, uploadedAt: '', usedIn: clearance.title, status: 'stored', pages: sample.pages },
     });
 
   return (
@@ -99,12 +106,12 @@ export default function ClearanceStepDetailContent({ clearance, step }: { cleara
               {step.returned.notice}
             </Notice>
           ) : (
-            (clearance.id === 'bursary' || clearance.status === 'closed') && clearance.notice && <Notice tone={clearance.notice.tone} lead={clearance.notice.lead}>{clearance.notice.body}</Notice>
+            (clearance.id === 'bursary' || clearance.status === 'closed' || clearance.status === 'paused') && clearance.notice && <Notice tone={clearance.notice.tone} lead={clearance.notice.lead}>{clearance.notice.body}</Notice>
           )}
 
           <section className={CARD}>
             <h2 className={TITLE}>About this step</h2>
-            <p className="text-[14px] leading-[22px] text-[#33463A]">{step.aboutText}</p>
+            {step.aboutText && <p className="text-[14px] leading-[22px] text-[#33463A]">{step.aboutText}</p>}
             {step.checklist && (
               <>
                 <h3 className="text-[14px] font-medium leading-[22px] text-[#13241A]">{step.checklistTitle}</h3>
@@ -135,31 +142,33 @@ export default function ClearanceStepDetailContent({ clearance, step }: { cleara
             )}
           </section>
 
-          <section className={CARD}>
-            <h2 className={TITLE}>Sample document</h2>
-            <div className="flex gap-5 max-sm:flex-col">
-              <div aria-hidden="true" className="flex h-[136px] w-[104px] shrink-0 flex-col gap-[7px] rounded-[10px] border border-[#C9D8CE] bg-white p-3.5">
-                {LINES.map((width, index) => (
-                  <span key={index} style={{ width }} className="h-[5px] rounded-[3px] bg-[#E2EBE5]" />
-                ))}
-              </div>
-              <div className="flex min-w-0 flex-col gap-1.5">
-                <p className="break-words text-[14px] font-medium leading-[22px] text-[#13241A]">{sample.name}</p>
-                <p className="text-[12px] font-semibold leading-4 text-[#5E7165]">{[sample.type, sample.size, sample.pages].filter(Boolean).join(' · ')}</p>
-                <p className="text-[14px] leading-[22px] text-[#33463A]">{sample.description}</p>
-                <div className="flex flex-wrap gap-2.5">
-                  <ActionButton size="md" onClick={() => downloadVaultAsset(`sample-${step.id}`, sample.name)}>
-                    <Icon name="downloadTray" size={16} />
-                    {sample.downloadLabel}
-                  </ActionButton>
-                  <ActionButton variant="outline" size="md" onClick={previewSample}>
-                    <Icon name="eye" size={16} />
-                    Preview
-                  </ActionButton>
+          {sample && (
+            <section className={CARD}>
+              <h2 className={TITLE}>Sample document</h2>
+              <div className="flex gap-5 max-sm:flex-col">
+                <div aria-hidden="true" className="flex h-[136px] w-[104px] shrink-0 flex-col gap-[7px] rounded-[10px] border border-[#C9D8CE] bg-white p-3.5">
+                  {LINES.map((width, index) => (
+                    <span key={index} style={{ width }} className="h-[5px] rounded-[3px] bg-[#E2EBE5]" />
+                  ))}
+                </div>
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <p className="break-words text-[14px] font-medium leading-[22px] text-[#13241A]">{sample.name}</p>
+                  <p className="text-[12px] font-semibold leading-4 text-[#5E7165]">{[sample.type, sample.size, sample.pages].filter(Boolean).join(' · ')}</p>
+                  <p className="text-[14px] leading-[22px] text-[#33463A]">{sample.description}</p>
+                  <div className="flex flex-wrap gap-2.5">
+                    <ActionButton size="md" onClick={downloadSample}>
+                      <Icon name="downloadTray" size={16} />
+                      {sample.downloadLabel}
+                    </ActionButton>
+                    <ActionButton variant="outline" size="md" onClick={previewSample}>
+                      <Icon name="eye" size={16} />
+                      Preview
+                    </ActionButton>
+                  </div>
                 </div>
               </div>
-            </div>
-          </section>
+            </section>
+          )}
 
           {step.status === 'returned' && (
             <section className={CARD}>
@@ -206,7 +215,7 @@ export default function ClearanceStepDetailContent({ clearance, step }: { cleara
                 </div>
                 <StatusBadge tone="soft">{status.label}</StatusBadge>
               </div>
-              <ActionButton variant="outline" size="md" className="w-fit" onClick={() => openDocument(step.fileName!)}>
+              <ActionButton variant="outline" size="md" className="w-fit" onClick={() => openDocument(step.documentId ?? step.fileName!)}>
                 <Icon name="eye" size={16} />
                 Preview
               </ActionButton>

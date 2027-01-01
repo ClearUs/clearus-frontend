@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import type { OptionGroup } from '@/components/shared/CustomSelect';
 import { getInstitutionByCode } from '@/data/institution';
+import { TEMPORARY_PRESENTATION_DEMO_MODE } from '@/lib/mode';
 
 /* The API's answers vary by school, so every field is optional. */
 
@@ -41,7 +42,8 @@ interface UnitsPayload {
   levels?: LevelRecord[];
 }
 
-const FALLBACK_DEPARTMENTS: OptionGroup[] = [
+/** Demo mode only: these departments do not exist in every school's API. */
+const FALLBACK_DEPARTMENTS: OptionGroup[] = !TEMPORARY_PRESENTATION_DEMO_MODE ? [] : [
   { groupName: 'School of Electrical Systems and Engineering Technology (SESET)', options: [{ value: 'fbf61b10-1ff4-4ca5-8be8-6e05d19a7699', label: 'Computer Engineering' }] },
   { groupName: 'School of Engineering and Engineering Technology (SEET)', options: [{ value: '31c6a084-542d-46f0-a740-1d04a9bd5474', label: 'Civil Engineering' }] },
 ];

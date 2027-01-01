@@ -20,11 +20,14 @@ import type { Institution } from '@/types';
 interface StaffHeaderBarProps {
   institution: Institution;
   notifications: OfficerNotification[];
-  searchStudents: (query: string) => StudentRecord[];
+  /** The sample students are searched on the page, real ones by the API. */
+  searchStudents: (query: string, signal: AbortSignal) => StudentRecord[] | Promise<StudentRecord[]>;
   /** Where the notifications panel links to. */
   activityName?: string;
   onMarkAllRead: () => void;
   onOpenActivity: () => void;
+  /** Opens what a real notification is about. */
+  onOpenNotification?: (id: string) => void;
   onOpenStudent: (id: string) => void;
   onSeeAllResults: (query: string) => void;
   onHelp: () => void;
@@ -39,6 +42,35 @@ const PANEL_MOTION = {
   transition: { duration: 0.16, ease: 'easeOut' as const },
 };
 
+const NOBODY: StudentRecord[] = [];
+
+/** Results for the typed words. The page answers at once; the API after a short pause. */
+function useSearch(term: string, search: StaffHeaderBarProps['searchStudents']) {
+  const [found, setFound] = useState<{ term: string; results: StudentRecord[] }>({ term: '', results: NOBODY });
+  const latest = useRef(search);
+  useEffect(() => {
+    latest.current = search;
+  });
+
+  useEffect(() => {
+    if (!term) return;
+    const controller = new AbortController();
+    const answer = latest.current(term, controller.signal);
+    if (Array.isArray(answer)) {
+      // The sample list is ready already: show it with this keystroke.
+       
+      setFound({ term, results: answer });
+      return;
+    }
+    answer.then((results) => !controller.signal.aborted && setFound({ term, results })).catch(() => undefined);
+    return () => controller.abort();
+  }, [term]);
+
+  if (!term) return { results: NOBODY, searched: false };
+  // While the next answer loads, the last one stays.
+  return { results: found.results, searched: found.term === term };
+}
+
 export default function StaffHeaderBar({
   institution,
   notifications,
@@ -46,6 +78,7 @@ export default function StaffHeaderBar({
   activityName = 'My Activity',
   onMarkAllRead,
   onOpenActivity,
+  onOpenNotification,
   onOpenStudent,
   onSeeAllResults,
   onHelp,
@@ -73,7 +106,7 @@ export default function StaffHeaderBar({
   }, [open]);
 
   const term = query.trim();
-  const results = open === 'search' && term ? searchStudents(term) : [];
+  const { results, searched } = useSearch(open === 'search' ? term : '', searchStudents);
   const unread = notifications.some((item) => item.unread);
   const domain = institution.domain ?? `${institution.code.toLowerCase()}.clearus.tech`;
 
@@ -147,7 +180,7 @@ export default function StaffHeaderBar({
       </header>
 
       <AnimatePresence>
-        {open === 'search' && term && results.length === 0 && (
+        {open === 'search' && term && searched && results.length === 0 && (
           <motion.div key="none" {...PANEL_MOTION} role="status" className={`${PANEL} left-3 top-16 flex h-[119px] w-[min(420px,calc(100vw-96px))] flex-col items-center gap-1.5 px-6 pt-6 lg:left-6`}>
             <Search24Icon />
             <p className="text-[14px] font-semibold leading-[17px] text-[#13241A]">No student found for “{term}”</p>
@@ -201,7 +234,18 @@ export default function StaffHeaderBar({
             </div>
             <ul className="max-h-[calc(100vh-190px)] overflow-y-auto">
               {notifications.map((item) => (
-                <li key={item.id} className={`flex min-h-20 gap-3 border-b border-[#E2EBE5] px-4 py-3.5 transition-colors ${item.unread ? 'bg-[#F0FDF4]' : 'bg-white'}`}>
+                <li key={item.id} className={`relative flex min-h-20 gap-3 border-b border-[#E2EBE5] px-4 py-3.5 transition-colors ${item.unread ? 'bg-[#F0FDF4]' : 'bg-white'}`}>
+                  {onOpenNotification && (
+                    <button
+                      type="button"
+                      aria-label={`Open ${item.title}`}
+                      onClick={() => {
+                        setOpen(null);
+                        onOpenNotification(item.id);
+                      }}
+                      className="absolute inset-0 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#16A34A]"
+                    />
+                  )}
                   <span aria-hidden="true" className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${item.unread ? 'bg-[#16A34A]' : 'bg-[#C9D8CE]'}`} />
                   <div className="flex flex-col gap-0.5">
                     <p className="text-[14px] font-semibold leading-[17px] text-[#13241A]">{item.title}</p>

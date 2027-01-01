@@ -21,9 +21,9 @@ export default async function SetPasswordPage({ params, searchParams }: SetPassw
   const institution = getInstitutionByCode((await params).code);
   if (!institution) notFound();
 
-  const { token, state } = await searchParams;
-  const value = typeof token === 'string' ? token : '';
-  const invite = await getInvite(institution, 'student', value, typeof state === 'string' ? state : undefined);
+  const { uid, token, state } = await searchParams;
+  const link = { uid: typeof uid === 'string' ? uid : '', token: typeof token === 'string' ? token : '' };
+  const invite = await getInvite(institution, 'student', link, typeof state === 'string' ? state : undefined);
 
-  return <InviteView audience="student" institution={institution} token={value} invite={invite} />;
+  return <InviteView audience="student" institution={institution} link={link} invite={invite} />;
 }

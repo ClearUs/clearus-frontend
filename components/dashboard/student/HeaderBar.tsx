@@ -10,6 +10,8 @@ import { cx, FOCUS, LinkButton } from '@/components/dashboard/student/shared/Stu
 import { documentName } from '@/data/studentVault';
 import type { NotificationItem } from '@/data/studentNotifications';
 import type { ClearanceStatus } from '@/data/studentClearances';
+import type { SearchResponse } from '@/lib/api/schema';
+import { clock, isToday, shortDay } from '@/lib/live/format';
 
 const PANEL = 'absolute z-10 overflow-hidden rounded-2xl border border-[#E2EBE5] bg-white shadow-[0_12px_32px_rgba(8,31,18,0.16)]';
 const PANEL_MOTION = {
@@ -47,8 +49,62 @@ interface SearchResult {
   open: () => void;
 }
 
-/** Everything in the portal that matches what was typed, in the three groups of the design. */
-function useSearch(query: string): { label: string; results: SearchResult[] }[] {
+type SearchGroup = { label: string; results: SearchResult[] };
+
+/** The school's own search, a moment after the typing stops. Null while there is no answer yet. */
+function useLiveSearch(query: string): SearchGroup[] | null {
+  const { live, clearances, documents, openClearance, openDialog, openDocument, goTo } = useStudentPortal();
+  const [answer, setAnswer] = useState<{ term: string; found: SearchResponse } | null>(null);
+  const term = query.trim();
+  const search = live?.search;
+
+  useEffect(() => {
+    if (!search || !term) return;
+    const request = new AbortController();
+    const timer = setTimeout(() => {
+      search(term, request.signal)
+        .then((found) => setAnswer({ term, found }))
+        .catch(() => undefined);
+    }, 250);
+    return () => {
+      clearTimeout(timer);
+      request.abort();
+    };
+  }, [search, term]);
+
+  if (!answer || !term) return null;
+  const { found } = answer;
+  const holding = (stepId?: string | null) => clearances.find((item) => item.steps.some((step) => step.id === stepId));
+  return [
+    {
+      label: 'CLEARANCES',
+      results: found.clearances.items.flatMap((item) => {
+        const clearance = clearances.find((entry) => entry.sessionId === item.session_id);
+        return clearance ? [{ id: item.session_id, icon: 'clock' as const, title: item.name, note: `${STATUS_TEXT[clearance.status]} · ${clearance.progressNote}`, open: () => openClearance(clearance.id) }] : [];
+      }),
+    },
+    {
+      label: 'DOCUMENTS',
+      results: found.documents.items.flatMap((item) => {
+        const clearance = holding(item.step_id);
+        if (item.status === 'needed') {
+          const step = clearance?.steps.find((entry) => entry.id === item.step_id);
+          if (!clearance || !step || (step.status !== 'pending' && step.status !== 'returned')) return [];
+          return [{ id: step.id, icon: 'fileText' as const, title: item.name, note: `Needed · ${clearance.title}`, open: () => openDialog({ type: 'upload', clearanceId: clearance.id, stepId: step.id }) }];
+        }
+        const document = documents.find((entry) => entry.id === item.asset_id);
+        return document ? [{ id: document.id, icon: 'fileText' as const, title: item.name, note: `${document.type} · ${document.size}`, open: () => openDocument(document.id) }] : [];
+      }),
+    },
+    {
+      label: 'NOTIFICATIONS',
+      results: found.notifications.items.map((item) => ({ id: item.id, icon: 'alert' as const, title: item.title, note: isToday(item.created_at) ? `Today · ${clock(item.created_at)}` : shortDay(item.created_at), open: () => goTo('notifications') })),
+    },
+  ].filter((group) => group.results.length > 0);
+}
+
+/** Everything in the sample portal that matches what was typed, in the three groups of the design. */
+function useSampleSearch(query: string): SearchGroup[] {
   const { clearances, documents, notifications, openClearance, openDialog, goTo } = useStudentPortal();
   const term = query.trim().toLowerCase();
   if (!term) return [];
@@ -89,14 +145,16 @@ function useSearch(query: string): { label: string; results: SearchResult[] }[] 
 }
 
 export default function HeaderBar({ className }: { className?: string }) {
-  const { institution, notifications, unreadCount, goTo, openDialog, readNotification, readAllNotifications } = useStudentPortal();
+  const { live, institution, notifications, unreadCount, goTo, openDialog, readNotification, readAllNotifications } = useStudentPortal();
   const root = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState<'search' | 'notifications' | null>(null);
   const [showAll, setShowAll] = useState(false);
   // Only light screens are designed, so this records the choice.
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
-  const groups = useSearch(query);
+  const liveGroups = useLiveSearch(query);
+  const sampleGroups = useSampleSearch(query);
+  const groups = live ? liveGroups ?? [] : sampleGroups;
   const total = groups.reduce((sum, group) => sum + group.results.length, 0);
   const domain = institution.domain ?? `${institution.code.toLowerCase()}.clearus.tech`;
 
@@ -221,7 +279,7 @@ export default function HeaderBar({ className }: { className?: string }) {
           </motion.div>
         )}
 
-        {open === 'search' && query.trim() !== '' && total === 0 && (
+        {open === 'search' && query.trim() !== '' && total === 0 && (!live || liveGroups) && (
           <motion.p key="none" {...PANEL_MOTION} role="status" className={cx(PANEL, 'left-5 top-[72px] w-[min(440px,calc(100vw-112px))] px-5 py-3 text-[13px] leading-5 text-[#5E7165] max-sm:left-3')}>
             Nothing matches “{query.trim()}”
           </motion.p>

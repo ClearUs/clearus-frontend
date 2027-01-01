@@ -27,6 +27,8 @@ export interface CheckedList {
   fileSize: string;
   rowsRead: number;
   ready: ListedStudent[];
+  /** Set when the school's own API checked the file and keeps the rows itself. */
+  readyCount?: number;
   alreadyRegistered: number;
   problems: ListProblem[];
 }

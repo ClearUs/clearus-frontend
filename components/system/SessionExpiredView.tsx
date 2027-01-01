@@ -2,15 +2,18 @@
 
 import React from 'react';
 import Image from 'next/image';
-import { useParams } from 'next/navigation';
+import { useParams, usePathname, useSearchParams } from 'next/navigation';
 import PlainHeader from '@/components/shared/PlainHeader';
 import { GhostNumber, Rise, SystemMessage, SystemPage, outlineAction, primaryAction } from '@/components/system/SystemParts';
+import { signInPath } from '@/lib/returnTo';
 import { schoolAddress } from '@/lib/schoolAddress';
 import { useRootUrl } from '@/lib/rootUrl';
 
 /** 401: the visitor was signed in, but the session has ended. */
 export default function SessionExpiredView() {
   const { code } = useParams<{ code?: string }>();
+  const audience = usePathname().startsWith('/staff') ? 'staff' : 'student';
+  const asked = useSearchParams().toString();
   const chooseSchool = useRootUrl('/auth');
 
   return (
@@ -20,7 +23,7 @@ export default function SessionExpiredView() {
         <Image src="/images/system/session-expired.webp" alt="" width={500} height={410} preload unoptimized className="h-auto w-full" />
       </Rise>
       <SystemMessage title="Your session has expired" text={<>For your security, ClearUs signs you out after a period of no activity. <br className="hidden sm:block" />Sign in again to carry on where you stopped.</>}>
-        <a href={code ? `/auth/${code}` : '/auth'} className={primaryAction}>Sign in again</a>
+        <a href={code ? signInPath(code, audience, asked) : '/auth'} className={primaryAction}>Sign in again</a>
         <a href={chooseSchool} className={outlineAction}>Change university</a>
       </SystemMessage>
     </SystemPage>

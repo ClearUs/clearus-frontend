@@ -14,7 +14,7 @@ import {
   StatReturnIcon,
 } from '@/components/dashboard/staff/shared/StaffIcons';
 import { Button, Card, CardTitle, Cell, Chip, PageBody, PageHeader, StatCard, StudentCell, Table, TableRow, TextButton } from '@/components/dashboard/staff/shared/StaffUI';
-import { CLEARANCE_NAME, OVERDUE_HOURS, SESSION_LABEL, type Decision, type StudentRecord, type Submission } from '@/data/staffOfficer';
+import { OVERDUE_HOURS, clearanceNameOf, placeLine, type Decision, type StudentRecord, type Submission } from '@/data/staffOfficer';
 import type { StaffProfile } from '@/types';
 
 export interface OfficerCounts {
@@ -47,30 +47,110 @@ const COLUMNS = [
   { label: '', width: 90 },
 ];
 
-export default function OverviewContent({ profile, greeting, counts, waiting, decisions, studentById, onOpenQueue, onReview }: OverviewContentProps) {
-  const clearance = CLEARANCE_NAME[profile.clearanceId];
-  const percent = Math.round((counts.cleared / counts.total) * 100);
-  const legend = [
-    { label: 'Cleared', value: counts.cleared, color: 'bg-[#16A34A]' },
-    { label: 'Waiting for you', value: counts.needsReview, color: 'bg-[#15803D]' },
-    { label: 'Returned to students', value: counts.returned, color: 'bg-[#B42318]' },
-    { label: 'Not submitted yet', value: counts.notSubmitted, color: 'bg-[#8A9A90]' },
-  ];
+export interface ClearanceProgress {
+  id: string;
+  name: string;
+  cleared: number;
+  total: number;
+  waiting: number;
+  returned: number;
+  notSubmitted: number;
+}
 
+interface OverviewRow {
+  id: string;
+  student: Pick<StudentRecord, 'name' | 'matric' | 'avatar'>;
+  step: string;
+  clearance: string;
+  waiting: string;
+  overdue: boolean;
+  onReview: () => void;
+}
+
+interface OverviewViewProps {
+  profile: StaffProfile;
+  greeting: string;
+  counts: Pick<OfficerCounts, 'needsReview' | 'overdue' | 'returned' | 'approvedToday'>;
+  averageReview: string;
+  rows: OverviewRow[];
+  progress: ClearanceProgress[];
+  decisions: Decision[];
+  onOpenQueue: () => void;
+}
+
+/** The sample officer's overview. */
+export default function OverviewContent({ profile, greeting, counts, waiting, decisions, studentById, onOpenQueue, onReview }: OverviewContentProps) {
+  const clearance = clearanceNameOf(profile);
+  const rows = waiting.slice(0, 5).flatMap((submission): OverviewRow[] => {
+    const student = studentById(submission.studentId);
+    const open = submission.steps.filter((step) => step.status === 'in_review');
+    const step = open[open.length - 1];
+    if (!student || !step) return [];
+    return [{ id: submission.id, student, step: step.title, clearance, waiting: submission.waiting, overdue: isOverdue(submission), onReview: () => onReview(submission.id, step.id) }];
+  });
+  return (
+    <OverviewView
+      profile={profile}
+      greeting={greeting}
+      counts={counts}
+      averageReview="1.6 Days"
+      rows={rows}
+      progress={[{ id: 'own', name: clearance, cleared: counts.cleared, total: counts.total, waiting: counts.needsReview, returned: counts.returned, notSubmitted: counts.notSubmitted }]}
+      decisions={decisions}
+      onOpenQueue={onOpenQueue}
+    />
+  );
+}
+
+function ProgressCard({ name, cleared, total, waiting, returned, notSubmitted }: ClearanceProgress) {
+  const share = total ? (cleared / total) * 100 : 0;
+  const percent = Math.round(share);
+  const legend = [
+    { label: 'Cleared', value: cleared, color: 'bg-[#16A34A]' },
+    { label: 'Waiting for you', value: waiting, color: 'bg-[#15803D]' },
+    { label: 'Returned to students', value: returned, color: 'bg-[#B42318]' },
+    { label: 'Not submitted yet', value: notSubmitted, color: 'bg-[#8A9A90]' },
+  ];
+  return (
+    <Card className="flex flex-col gap-3.5 p-5">
+      <CardTitle>{name} progress</CardTitle>
+      <div className="flex flex-col gap-2">
+        <div className="flex justify-between text-[14px] font-semibold leading-[17px]">
+          <span className="text-[#13241A]">
+            {cleared.toLocaleString('en-NG')} of {total.toLocaleString('en-NG')} cleared
+          </span>
+          <span className="text-[#15803D]">{percent}%</span>
+        </div>
+        <div role="progressbar" aria-label={`${name} progress`} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} className="h-2.5 overflow-hidden rounded-full bg-[#DCFCE7]">
+          <motion.div initial={{ width: 0 }} animate={{ width: `${share}%` }} transition={{ duration: 0.7, ease: 'easeOut' }} className="h-full rounded-full bg-[#16A34A]" />
+        </div>
+      </div>
+      {legend.map((item) => (
+        <div key={item.label} className="flex items-center gap-2.5 text-[14px] leading-[17px]">
+          <span aria-hidden="true" className={`h-2 w-2 rounded-full ${item.color}`} />
+          <span className="flex-1 text-[#33463A]">{item.label}</span>
+          <span className="font-semibold text-[#13241A]">{item.value.toLocaleString('en-NG')}</span>
+        </div>
+      ))}
+    </Card>
+  );
+}
+
+export function OverviewView({ profile, greeting, counts, averageReview, rows, progress, decisions, onOpenQueue }: OverviewViewProps) {
   return (
     <PageBody className="gap-8">
       <PageHeader
-        eyebrow={`${profile.unit} · ${SESSION_LABEL}`}
+        eyebrow={placeLine(profile)}
         title={`${greeting}, ${profile.firstName}`}
-        subtitle={`${counts.needsReview} submissions are waiting for your review. ${counts.overdue} have been in the queue for more than 3 days.`}
+        subtitle={`${counts.needsReview} ${counts.needsReview === 1 ? 'submission is' : 'submissions are'} waiting for your review. ${counts.overdue} have been in the queue for more than 3 days.`}
         actions={<Button onClick={onOpenQueue}>Open clearance queue</Button>}
       />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard highlight icon={<StatFileIcon />} info={<InfoIcon />} label="Waiting for your review" value={String(counts.needsReview)} note={`${counts.overdue} waiting more than 3 days`} noteTone="danger" />
         <StatCard icon={<StatReturnIcon />} info={<InfoIcon />} label="Returned to students" value={String(counts.returned)} note="Waiting for students to resubmit" />
-        <StatCard icon={<StatCheckIcon />} info={<InfoIcon />} label="Approved today" value={String(counts.approvedToday)} note="Since 8:00 AM" />
-        <StatCard icon={<StatClockIcon />} info={<InfoIcon />} label="Average review time" value="1.6 Days" note="Over the last 30 days" />
+        <StatCard icon={<StatCheckIcon />} info={<InfoIcon />} label="Approved today" value={String(counts.approvedToday)} note={profile.live ? 'Since midnight' : 'Since 8:00 AM'} />
+        <StatCard icon={<StatClockIcon />} info={<InfoIcon />} label="Average review time" value={averageReview} note="Over the last 30 days" />
       </div>
 
       <div className="flex flex-col gap-6 xl:flex-row xl:items-start">
@@ -85,25 +165,21 @@ export default function OverviewContent({ profile, greeting, counts, waiting, de
             </TextButton>
           </div>
           <Table label="Needs your review" columns={COLUMNS}>
-            {waiting.slice(0, 5).map((submission, index) => {
-              const student = studentById(submission.studentId);
-              const open = submission.steps.filter((step) => step.status === 'in_review');
-              const step = open[open.length - 1];
-              if (!student || !step) return null;
+            {rows.map(({ id, student, step, clearance, waiting, overdue, onReview }, index) => {
               return (
-                <TableRow key={submission.id} columns={COLUMNS} className={`min-h-[75px] py-3.5 ${index === 4 ? 'border-b-0' : ''}`}>
+                <TableRow key={id} columns={COLUMNS} className={`min-h-[75px] py-3.5 ${index === 4 ? 'border-b-0' : ''}`}>
                   <StudentCell name={student.name} matric={student.matric} src={student.avatar} />
                   <Cell className="pr-3">
                     <span className="flex flex-col gap-0.5">
-                      <span className="text-[14px] font-medium leading-[17px] text-[#13241A]">{step.title}</span>
+                      <span className="text-[14px] font-medium leading-[17px] text-[#13241A]">{step}</span>
                       <span className="text-[12px] leading-[15px] text-[#5E7165]">{clearance}</span>
                     </span>
                   </Cell>
                   <Cell>
-                    <Waiting submission={submission} />
+                    <WaitingLabel overdue={overdue}>{waiting}</WaitingLabel>
                   </Cell>
                   <Cell className="justify-end">
-                    <Button variant="outline" onClick={() => onReview(submission.id, step.id)}>
+                    <Button variant="outline" onClick={onReview}>
                       Review
                     </Button>
                   </Cell>
@@ -114,27 +190,9 @@ export default function OverviewContent({ profile, greeting, counts, waiting, de
         </Card>
 
         <div className="flex w-full shrink-0 flex-col gap-4 xl:w-[380px]">
-          <Card className="flex flex-col gap-3.5 p-5">
-            <CardTitle>{clearance} progress</CardTitle>
-            <div className="flex flex-col gap-2">
-              <div className="flex justify-between text-[14px] font-semibold leading-[17px]">
-                <span className="text-[#13241A]">
-                  {counts.cleared.toLocaleString('en-NG')} of {counts.total.toLocaleString('en-NG')} cleared
-                </span>
-                <span className="text-[#15803D]">{percent}%</span>
-              </div>
-              <div role="progressbar" aria-label={`${clearance} progress`} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} className="h-2.5 overflow-hidden rounded-full bg-[#DCFCE7]">
-                <motion.div initial={{ width: 0 }} animate={{ width: `${(counts.cleared / counts.total) * 100}%` }} transition={{ duration: 0.7, ease: 'easeOut' }} className="h-full rounded-full bg-[#16A34A]" />
-              </div>
-            </div>
-            {legend.map((item) => (
-              <div key={item.label} className="flex items-center gap-2.5 text-[14px] leading-[17px]">
-                <span aria-hidden="true" className={`h-2 w-2 rounded-full ${item.color}`} />
-                <span className="flex-1 text-[#33463A]">{item.label}</span>
-                <span className="font-semibold text-[#13241A]">{item.value.toLocaleString('en-NG')}</span>
-              </div>
-            ))}
-          </Card>
+          {progress.map((item) => (
+            <ProgressCard key={item.id} {...item} />
+          ))}
 
           <Card className="flex flex-col gap-3.5 p-5">
             <CardTitle>Your recent decisions</CardTitle>
@@ -154,25 +212,31 @@ export default function OverviewContent({ profile, greeting, counts, waiting, de
             ))}
           </Card>
 
-          <div className="flex items-center gap-3 rounded-2xl border border-[#BBF7D0] bg-[#F0FDF4] p-4">
-            <CalendarIcon className="shrink-0" />
-            <span className="flex flex-col gap-0.5">
-              <span className="text-[14px] font-semibold leading-[17px] text-[#13241A]">Clearance window closes 30 Nov 2026</span>
-              <span className="text-[12px] leading-[15px] text-[#33463A]">30 days left for students to complete clearance.</span>
-            </span>
-          </div>
+          {/* The API gives no closing day for the whole school. */}
+          {!profile.live && (
+            <div className="flex items-center gap-3 rounded-2xl border border-[#BBF7D0] bg-[#F0FDF4] p-4">
+              <CalendarIcon className="shrink-0" />
+              <span className="flex flex-col gap-0.5">
+                <span className="text-[14px] font-semibold leading-[17px] text-[#13241A]">Clearance window closes 30 Nov 2026</span>
+                <span className="text-[12px] leading-[15px] text-[#33463A]">30 days left for students to complete clearance.</span>
+              </span>
+            </div>
+          )}
         </div>
       </div>
     </PageBody>
   );
 }
 
+export const isOverdue = (submission: Submission) => submission.waitingHours > OVERDUE_HOURS && submission.steps.some((step) => step.status === 'in_review');
+
 /** Plain text while recent, a red chip once it has waited too long. */
-export function Waiting({ submission }: { submission: Submission }) {
-  const overdue = submission.waitingHours > OVERDUE_HOURS && submission.steps.some((step) => step.status === 'in_review');
-  if (overdue) return <Chip tone="danger">{submission.waiting}</Chip>;
-  return <span className="text-[13px] leading-4 text-[#5E7165]">{submission.waiting}</span>;
+export function WaitingLabel({ overdue, children }: { overdue: boolean; children: string }) {
+  if (overdue) return <Chip tone="danger">{children}</Chip>;
+  return <span className="text-[13px] leading-4 text-[#5E7165]">{children}</span>;
 }
+
+export const Waiting = ({ submission }: { submission: Submission }) => <WaitingLabel overdue={isOverdue(submission)}>{submission.waiting}</WaitingLabel>;
 
 const Bone = ({ className }: { className: string }) => <span className={`block max-w-full rounded-lg bg-[#DCFCE7] ${className}`} />;
 
@@ -219,14 +283,14 @@ export function OverviewSkeleton() {
   );
 }
 
-export function OverviewError({ reassurance = 'Your decisions so far are safe.', onRetry }: { reassurance?: string; onRetry: () => void }) {
+export function OverviewError({ title = 'We couldn’t load your dashboard', reassurance = 'Your decisions so far are safe.', onRetry }: { title?: string; reassurance?: string; onRetry: () => void }) {
   return (
     <PageBody>
       <Card className="flex flex-col items-center gap-3.5 px-5 py-[120px] text-center">
         <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[#FEE4E2]">
           <AlertIcon />
         </span>
-        <h1 className="font-jakarta text-[26px] font-extrabold leading-8 tracking-[-0.13px] text-[#13241A]">We couldn’t load your dashboard</h1>
+        <h1 className="font-jakarta text-[26px] font-extrabold leading-8 tracking-[-0.13px] text-[#13241A]">{title}</h1>
         <p className="max-w-[440px] text-[15px] leading-[22px] text-[#5E7165]">Check your internet connection and try again. {reassurance}</p>
         <Button onClick={onRetry}>Try again</Button>
       </Card>

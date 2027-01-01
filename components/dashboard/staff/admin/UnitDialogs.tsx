@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { Alert24Icon, Info18GreenIcon, Info18Icon, Mail18Icon, Trash24Icon, UserRemove24Icon } from '@/components/dashboard/staff/shared/StaffIcons';
 import { Button, DialogActions, DialogWindow } from '@/components/dashboard/staff/shared/StaffUI';
 import { CheckMark, DialogNote, Field, SelectField, Toggle } from '@/components/dashboard/staff/shared/StaffForm';
-import { DEFAULT_PERMISSIONS, PERMISSIONS, ROLE_LABEL, serves, type OfficerRole, type PermissionId, type Unit, type UnitOfficer } from '@/data/staffAdmin';
+import { DEFAULT_PERMISSIONS, PERMISSIONS, ROLE_LABEL, serves, type OfficerRole, type Permission, type PermissionId, type Unit, type UnitOfficer } from '@/data/staffAdmin';
 import { isEmail } from '@/lib/studentList';
 
 const BODY = 'text-[14px] leading-[21px] text-[#5E7165]';
@@ -13,23 +13,23 @@ const NEEDS_ONE = 'Choose at least one permission so officers in this unit can r
 const RedIcon = ({ children }: { children: React.ReactNode }) => <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full bg-[#FEE4E2]">{children}</span>;
 
 /** Keeps permissions in the order they are listed, whatever order they are switched on. */
-const togglePermission = (list: PermissionId[], id: PermissionId) =>
-  PERMISSIONS.map((permission) => permission.id).filter((other) => (other === id ? !list.includes(id) : list.includes(other)));
+const togglePermission = (list: PermissionId[], id: PermissionId, catalog: Permission[]) =>
+  catalog.map((permission) => permission.id).filter((other) => (other === id ? !list.includes(id) : list.includes(other)));
 
 const nameTaken = (units: Unit[], name: string, except?: string) => units.some((unit) => unit.id !== except && unit.name.toLowerCase() === name.toLowerCase());
 
 /* ─── Units ─── */
 
-function PermissionToggles({ value, error, onChange }: { value: PermissionId[]; error?: boolean; onChange: (value: PermissionId[]) => void }) {
+function PermissionToggles({ value, error, onChange, catalog = PERMISSIONS }: { catalog?: Permission[]; value: PermissionId[]; error?: boolean; onChange: (value: PermissionId[]) => void }) {
   return (
     <div role="group" aria-label="Unit permissions" className={error ? 'rounded-xl border border-[#B91C1C]' : ''}>
-      {PERMISSIONS.map((permission) => (
+      {catalog.map((permission) => (
         <div key={permission.id} className="flex items-center gap-3.5 border-b border-[#E2EBE5] py-[13px] last:border-b-0">
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <p className="text-[14px] font-medium leading-[17px] text-[#13241A]">{permission.label}</p>
             <p className="text-[12px] leading-[15px] text-[#5E7165]">{permission.detail}</p>
           </div>
-          <Toggle label={permission.label} checked={value.includes(permission.id)} onChange={() => onChange(togglePermission(value, permission.id))} />
+          <Toggle label={permission.label} checked={value.includes(permission.id)} onChange={() => onChange(togglePermission(value, permission.id, catalog))} />
         </div>
       ))}
     </div>
@@ -42,10 +42,10 @@ export interface NewUnit {
   permissions: PermissionId[];
 }
 
-export function NewUnitDialog({ units, clearances, onClose, onCreate }: { units: Unit[]; clearances: { id: string; name: string }[]; onClose: () => void; onCreate: (unit: NewUnit) => void }) {
+export function NewUnitDialog({ units, clearances, onClose, onCreate, catalog, busy }: { catalog?: Permission[]; busy?: boolean; units: Unit[]; clearances: { id: string; name: string }[]; onClose: () => void; onCreate: (unit: NewUnit) => void }) {
   const [name, setName] = useState('');
   const [clearanceId, setClearanceId] = useState('');
-  const [permissions, setPermissions] = useState(DEFAULT_PERMISSIONS);
+  const [permissions, setPermissions] = useState(catalog ? catalog.map((permission) => permission.id) : DEFAULT_PERMISSIONS);
   const [nameError, setNameError] = useState('');
   const [tried, setTried] = useState(false);
 
@@ -93,7 +93,7 @@ export function NewUnitDialog({ units, clearances, onClose, onCreate }: { units:
         <div className="flex flex-col gap-2">
           <h3 className="text-[13px] font-semibold leading-4 text-[#33463A]">Unit permissions</h3>
           <p className="text-[12px] leading-[17px] text-[#5E7165]">Pick what officers in this unit can do. Officers added later can only get what you pick here.</p>
-          <PermissionToggles value={permissions} error={noPermission} onChange={setPermissions} />
+          <PermissionToggles catalog={catalog} value={permissions} error={noPermission} onChange={setPermissions} />
           {noPermission && (
             <p role="alert" className="text-[12px] leading-4 text-[#B91C1C]">
               {NEEDS_ONE}
@@ -105,14 +105,16 @@ export function NewUnitDialog({ units, clearances, onClose, onCreate }: { units:
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit">Create unit</Button>
+          <Button type="submit" disabled={busy}>
+            Create unit
+          </Button>
         </DialogActions>
       </form>
     </DialogWindow>
   );
 }
 
-export function RenameUnitDialog({ unit, units, onClose, onSave }: { unit: Unit; units: Unit[]; onClose: () => void; onSave: (name: string) => void }) {
+export function RenameUnitDialog({ unit, units, onClose, onSave, busy }: { busy?: boolean; unit: Unit; units: Unit[]; onClose: () => void; onSave: (name: string) => void }) {
   const [name, setName] = useState(unit.name);
   const [error, setError] = useState('');
 
@@ -143,16 +145,52 @@ export function RenameUnitDialog({ unit, units, onClose, onSave }: { unit: Unit;
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit">Save name</Button>
+          <Button type="submit" disabled={busy}>
+            Save name
+          </Button>
         </DialogActions>
       </form>
     </DialogWindow>
   );
 }
 
-export function RemoveUnitDialog({ unit, onClose, onRemove }: { unit: Unit; onClose: () => void; onRemove: () => void }) {
+/** Why the API did not remove a unit: for good, or until closing its clearances is confirmed. */
+export interface UnitRefusal {
+  text: string;
+  final: boolean;
+}
+
+export function RemoveUnitDialog({ unit, onClose, onRemove, live }: { unit: Unit; onClose: () => void; onRemove: () => void; live?: { busy: boolean; refused: UnitRefusal | null } }) {
   const count = unit.officers.length;
   const people = `${count} ${count === 1 ? 'officer' : 'officers'}`;
+
+  if (live && (live.refused?.final || count > 0)) {
+    return (
+      <DialogWindow title="This unit can’t be removed yet" width={480} top={190} onClose={onClose} icon={<RedIcon><Alert24Icon /></RedIcon>}>
+        <p className={BODY}>{live.refused?.text ?? `${unit.name} has ${people}. Remove ${count === 1 ? 'that officer' : 'its officers'} first, then remove this unit.`}</p>
+        <DialogActions>
+          <Button onClick={onClose}>Got it</Button>
+        </DialogActions>
+      </DialogWindow>
+    );
+  }
+  if (live) {
+    return (
+      <DialogWindow title={`Remove ${unit.name}?`} width={480} top={190} onClose={onClose} icon={<RedIcon><Trash24Icon /></RedIcon>}>
+        <p className={BODY}>
+          {live.refused ? `${live.refused.text} Those students are told, and can hand in nothing more. Approved clearances stay approved.` : 'It will be removed from your school.'} This is recorded in the audit log.
+        </p>
+        <DialogActions>
+          <Button variant="outline" onClick={onClose}>
+            Keep unit
+          </Button>
+          <Button disabled={live.busy} onClick={onRemove}>
+            {live.refused ? 'Close and remove' : 'Remove unit'}
+          </Button>
+        </DialogActions>
+      </DialogWindow>
+    );
+  }
 
   // Clearances students have begun close with the unit; the others have to move first.
   const unstarted = unit.clearances.filter((clearance) => clearance.unfinished === undefined);
@@ -195,7 +233,7 @@ export function RemoveUnitDialog({ unit, onClose, onRemove }: { unit: Unit; onCl
   );
 }
 
-export function UnitPermissionsDialog({ unit, onClose, onSave }: { unit: Unit; onClose: () => void; onSave: (permissions: PermissionId[]) => void }) {
+export function UnitPermissionsDialog({ unit, onClose, onSave, busy }: { busy?: boolean; unit: Unit; onClose: () => void; onSave: (permissions: PermissionId[]) => void }) {
   const [permissions, setPermissions] = useState(unit.permissions);
   const [tried, setTried] = useState(false);
   const none = tried && permissions.length === 0;
@@ -203,7 +241,7 @@ export function UnitPermissionsDialog({ unit, onClose, onSave }: { unit: Unit; o
   return (
     <DialogWindow eyebrow="UNIT PERMISSIONS" title={unit.name} width={560} gap={20} top={228} onClose={onClose}>
       <p className="text-[14px] leading-[17px] text-[#5E7165]">Choose what officers in this unit can do. An officer can have all of these or fewer, never more.</p>
-      <PermissionToggles value={permissions} error={none} onChange={setPermissions} />
+      <PermissionToggles catalog={unit.catalog} value={permissions} error={none} onChange={setPermissions} />
       {none && (
         <p role="alert" className="-mt-3 text-[12px] leading-4 text-[#B91C1C]">
           {NEEDS_ONE}
@@ -215,6 +253,7 @@ export function UnitPermissionsDialog({ unit, onClose, onSave }: { unit: Unit; o
           Cancel
         </Button>
         <Button
+          disabled={busy}
           onClick={() => {
             setTried(true);
             if (permissions.length) onSave(permissions);
@@ -237,6 +276,7 @@ interface OfficerPermissionsProps {
 }
 
 function OfficerPermissions({ unit, value, error, onChange }: OfficerPermissionsProps) {
+  const catalog = unit.catalog ?? PERMISSIONS;
   return (
     <div className="flex flex-col gap-1.5">
       <h3 className="text-[13px] font-medium leading-4 text-[#33463A]">Permissions</h3>
@@ -250,12 +290,12 @@ function OfficerPermissions({ unit, value, error, onChange }: OfficerPermissions
       {value && (
         <>
           <div className="pt-1">
-            {PERMISSIONS.map((permission) => {
+            {catalog.map((permission) => {
               const available = unit.permissions.includes(permission.id);
               const on = available && value.includes(permission.id);
               return (
                 <label key={permission.id} className={`relative flex min-h-9 items-center gap-3 ${available ? 'cursor-pointer' : ''}`}>
-                  <input type="checkbox" checked={on} disabled={!available} onChange={() => onChange(togglePermission(value, permission.id))} className="peer sr-only" />
+                  <input type="checkbox" checked={on} disabled={!available} onChange={() => onChange(togglePermission(value, permission.id, catalog))} className="peer sr-only" />
                   <CheckMark checked={on} disabled={!available} />
                   <span className={`text-[14px] leading-[17px] ${available ? 'text-[#13241A]' : 'text-[#8A9A90]'}`}>{permission.label}</span>
                   {!available && <span className="text-[12px] leading-[15px] text-[#8A9A90]">Not in this unit’s permissions</span>}
@@ -277,6 +317,8 @@ export interface NewOfficer {
   name: string;
   email: string;
   role: OfficerRole;
+  /** What the role is called, for schools on their own data. */
+  title?: string;
   permissions: PermissionId[] | null;
 }
 
@@ -286,9 +328,12 @@ interface AddOfficerDialogProps {
   domain: string;
   onClose: () => void;
   onInvite: (officer: NewOfficer) => void;
+  /** The API decides which emails it takes, and inviting someone again resends the link. */
+  live?: boolean;
+  busy?: boolean;
 }
 
-export function AddOfficerDialog({ units, unitId: initialUnit, domain, onClose, onInvite }: AddOfficerDialogProps) {
+export function AddOfficerDialog({ units, unitId: initialUnit, domain, onClose, onInvite, live, busy }: AddOfficerDialogProps) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [unitId, setUnitId] = useState(initialUnit);
@@ -300,14 +345,15 @@ export function AddOfficerDialog({ units, unitId: initialUnit, domain, onClose, 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     const address = email.trim().toLowerCase();
-    const home = units.find((item) => item.officers.some((officer) => officer.email === address));
+    const home = units.find((item) => (!live || item.id === unitId) && item.officers.some((officer) => officer.email.toLowerCase() === address && !(live && officer.status === 'invited')));
     const found: typeof errors = {};
     if (!name.trim()) found.name = 'Enter the officer’s full name.';
-    if (!isEmail(address) || !address.endsWith(`@${domain}`)) found.email = `Use the school email ending @${domain}.`;
+    if (live && !isEmail(address)) found.email = 'Enter the officer’s school email.';
+    else if (!live && (!isEmail(address) || !address.endsWith(`@${domain}`))) found.email = `Use the school email ending @${domain}.`;
     else if (home) found.email = `This email already belongs to an officer in ${home.name}.`;
     if (permissions?.length === 0) found.permissions = true;
     setErrors(found);
-    if (Object.keys(found).length === 0) onInvite({ unitId, name: name.trim(), email: address, role, permissions });
+    if (Object.keys(found).length === 0) onInvite({ unitId, name: name.trim(), email: address, role, title: ROLE_LABEL[role], permissions });
   };
 
   return (
@@ -366,7 +412,7 @@ export function AddOfficerDialog({ units, unitId: initialUnit, domain, onClose, 
               </label>
             ))}
           </div>
-          <p className="mt-1.5 text-[12px] leading-[15px] text-[#5E7165]">Lead reviewers can also reassign steps within the unit.</p>
+          {!live && <p className="mt-1.5 text-[12px] leading-[15px] text-[#5E7165]">Lead reviewers can also reassign steps within the unit.</p>}
         </fieldset>
         <OfficerPermissions unit={unit} value={permissions} error={errors.permissions} onChange={setPermissions} />
         <DialogNote icon={<Mail18Icon />}>They get an email with a link to set their own password. No password is sent.</DialogNote>
@@ -374,7 +420,9 @@ export function AddOfficerDialog({ units, unitId: initialUnit, domain, onClose, 
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit">Send invite</Button>
+          <Button type="submit" disabled={busy}>
+            Send invite
+          </Button>
         </DialogActions>
       </form>
     </DialogWindow>
@@ -382,19 +430,20 @@ export function AddOfficerDialog({ units, unitId: initialUnit, domain, onClose, 
 }
 
 interface OfficerDialogProps {
+  busy?: boolean;
   unit: Unit;
   officer: UnitOfficer;
   onClose: () => void;
 }
 
-export function OfficerPermissionsDialog({ unit, officer, onClose, onSave }: OfficerDialogProps & { onSave: (permissions: PermissionId[] | null) => void }) {
+export function OfficerPermissionsDialog({ unit, officer, onClose, onSave, busy }: OfficerDialogProps & { onSave: (permissions: PermissionId[] | null) => void }) {
   const [permissions, setPermissions] = useState(officer.permissions);
   const [error, setError] = useState(false);
 
   return (
     <DialogWindow eyebrow="EDIT PERMISSIONS" title={officer.name} width={560} gap={20} top={240} onClose={onClose}>
       <p className="text-[14px] leading-[17px] text-[#5E7165]">
-        {officer.jobTitle ?? ROLE_LABEL[officer.role]} · {unit.name}
+        {officer.jobTitle ?? (officer.role && ROLE_LABEL[officer.role])} · {unit.name}
       </p>
       <OfficerPermissions
         unit={unit}
@@ -410,13 +459,13 @@ export function OfficerPermissionsDialog({ unit, officer, onClose, onSave }: Off
         <Button variant="ghost" onClick={onClose}>
           Cancel
         </Button>
-        <Button onClick={() => (permissions?.length === 0 ? setError(true) : onSave(permissions))}>Save permissions</Button>
+        <Button disabled={busy} onClick={() => (permissions?.length === 0 ? setError(true) : onSave(permissions))}>Save permissions</Button>
       </DialogActions>
     </DialogWindow>
   );
 }
 
-export function RemoveOfficerDialog({ unit, officer, onClose, onRemove }: OfficerDialogProps & { onRemove: () => void }) {
+export function RemoveOfficerDialog({ unit, officer, onClose, onRemove, busy }: OfficerDialogProps & { onRemove: () => void }) {
   const last = unit.officers.length === 1;
   return (
     <DialogWindow smallTitle title={`Remove ${officer.name} from ${unit.name}?`} gap={20} top={232} onClose={onClose} icon={<RedIcon><UserRemove24Icon /></RedIcon>}>
@@ -431,7 +480,7 @@ export function RemoveOfficerDialog({ unit, officer, onClose, onRemove }: Office
         <Button variant="ghost" onClick={onClose}>
           Keep officer
         </Button>
-        <Button variant="danger" onClick={onRemove}>
+        <Button variant="danger" disabled={busy} onClick={onRemove}>
           Remove officer
         </Button>
       </DialogActions>

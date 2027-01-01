@@ -21,10 +21,12 @@ export default function SchoolCard({ school }: { school: DirectorySchool }) {
         <Crest src={school.crest} className="h-14" />
         <div className="flex min-w-0 flex-col gap-0.5">
           <h3 className="font-jakarta text-[16px] font-bold leading-[21px] text-[#13241A]">{school.name}</h3>
-          <p className="flex items-center gap-1.5 text-[13px] leading-4 text-[#5E7165]">
-            <Pin14Icon className="shrink-0" />
-            {school.city ? `${school.city}, ${school.state}` : school.state}
-          </p>
+          {school.state && (
+            <p className="flex items-center gap-1.5 text-[13px] leading-4 text-[#5E7165]">
+              <Pin14Icon className="shrink-0" />
+              {school.city ? `${school.city}, ${school.state}` : school.state}
+            </p>
+          )}
         </div>
       </div>
       <p className="flex justify-between gap-2 text-[13px] leading-4">
